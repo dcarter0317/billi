@@ -32,7 +32,7 @@ Status filters only offer All, Paid and Unpaid (`BillStatusFilter` in `hooks/use
 - **AC-4**: The Bills status filter offers **All, Overdue, Due soon, Upcoming, Paid**. Paid includes Cleared bills. The filter uses the same derivation as AC-2.
 - **AC-5**: Cleared implies Paid. Checking Payment Cleared on an unpaid bill marks it Paid first (same record and installment steps as the Paid switch), then Cleared. While Cleared is on, the Paid switch cannot be turned off, and it tells the user to uncheck Payment Cleared first. The add bill form follows the same rule.
 - **AC-6**: Turning Paid on saves a PAID payment record and the bill change as one honest step. If either part fails, the bill stays unpaid, any record just created is removed, and the user sees an error message. The switch never shows Paid for a failed save.
-- **AC-7**: Turning Paid off (when Cleared is off) removes the PAID record created for that bill on the user's local today, and steps an installment bill's paid count back. History and totals no longer include that payment. A record dated on an earlier day is never removed by an undo.
+- **AC-7**: Turning Paid off (when Cleared is off) removes the PAID record created for that bill on the user's local today, and steps an installment bill's paid count back. History and totals no longer include that payment. A record dated on an earlier day is never removed by an undo. If no PAID record exists for the local today (the payment was made on an earlier day), turning Paid off is blocked: the bill stays Paid and the user is told to use payment record delete (scope item 11). Unchecking Payment Cleared changes today's CLEARED record back to PAID so a later undo can find it; a CLEARED record from an earlier day is left alone.
 - **AC-8**: If removing the record fails during an undo, the bill goes back to Paid, nothing is lost, and the user sees an error message.
 - **AC-9**: The Home tab shows an overdue summary row at the top, with the number of overdue bills and their total amount. It counts all unpaid bills whose due date is before today, regardless of the period filter, search or category on Home. The row is hidden when nothing is overdue.
 - **AC-10**: Tapping the overdue summary row opens the Bills tab with the status filter set to Overdue.
@@ -198,6 +198,8 @@ Tracer Bullet order (the project default): first a thin thread from rule to scre
 - Overdue filtering happens in the app, not the database. This is fine for personal bill counts but would need rework at large volumes.
 - Undo only reaches the same local day's record. Undoing a payment made on an earlier day is not supported by this switch, and the user must use payment record delete (scope item 11) instead.
 - Cleared implies Paid changes behavior for anyone who used the flags independently.
+- After Reset All Statuses, paying the same bill again on the same day reuses that day's record (one record per bill per day), so an undo then removes it, including the History the reset kept. Accepted for now: paying again restores it. A record id stored on the bill would remove the ambiguity if this proves confusing.
+- Pay and undo are two requests (the record, then the bill) with a best effort compensating step. If the connection is still down when the compensation runs, a record can be left without the bill change, or the reverse. A `pay_bill` database function that does both in one transaction (like `delete_bill`) would remove the gap; deferred until database SQL is under version control (spec 0004).
 
 **Neutral**:
 

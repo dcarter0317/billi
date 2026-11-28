@@ -417,6 +417,23 @@ export function BillProvider({ children }: { children: ReactNode }) {
         }
     };
 
+    // Paying a projected future occurrence first moves the bill to that date. If the payment then
+    // fails, these put the bill back so a failed action does not leave it on the wrong date.
+    const snapshotOccurrence = (bill: Bill) => ({
+        dueDate: bill.dueDate,
+        isPaid: bill.isPaid,
+        isCleared: bill.isCleared,
+        clearedDate: bill.clearedDate ?? '',
+    });
+
+    const restoreOccurrence = async (id: string, previous: ReturnType<typeof snapshotOccurrence>) => {
+        try {
+            await updateBill(id, previous);
+        } catch (restoreError) {
+            console.error('Could not restore the bill after a failed payment:', restoreError);
+        }
+    };
+
     const toggleBillStatus = async (id: string, providedDueDate?: string) => {
         const bill = bills.find((b: Bill) => b.id === id);
         if (!bill) return;
@@ -426,14 +443,20 @@ export function BillProvider({ children }: { children: ReactNode }) {
         // If it's a virtual occurrence from the future, we "realize" it by advancing the bill first
         if (isVirtual) {
             const nextDate = parseDate(providedDueDate);
+            const previous = snapshotOccurrence(bill);
             await updateBill(id, {
                 dueDate: formatDate(nextDate),
                 isPaid: false,
                 isCleared: false,
                 clearedDate: undefined
             });
-            // Recursively call for the newly advanced bill
-            return toggleBillStatus(id);
+            try {
+                // Recursively call for the newly advanced bill
+                return await toggleBillStatus(id);
+            } catch (err) {
+                await restoreOccurrence(id, previous);
+                throw err;
+            }
         }
 
         const newIsPaid = !bill.isPaid;
@@ -488,13 +511,19 @@ export function BillProvider({ children }: { children: ReactNode }) {
 
         if (isVirtual) {
             const nextDate = parseDate(providedDueDate);
+            const previous = snapshotOccurrence(bill);
             await updateBill(id, {
                 dueDate: formatDate(nextDate),
                 isPaid: false,
                 isCleared: false,
                 clearedDate: undefined
             });
-            return toggleClearStatus(id);
+            try {
+                return await toggleClearStatus(id);
+            } catch (err) {
+                await restoreOccurrence(id, previous);
+                throw err;
+            }
         }
 
         const newIsCleared = !bill.isCleared;

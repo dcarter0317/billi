@@ -32,7 +32,7 @@ The CLI is pinned in `package.json`. Always run it through `npx supabase` or the
 
 ## Daily flow for a schema change
 
-1. `npm run db:new <name>`. The drift check must pass.
+1. `npm run db:new <name>`. The drift check must pass. (It cannot pass until the baseline migration from `db pull` is in `supabase/migrations/`, so finish the baseline first; see spec 0004.)
 2. Write the SQL in the new file under `supabase/migrations/`.
 3. `npm run db:reset`. It must replay cleanly and the seed must load.
 4. Test in SQL, including row level security as a seed user (below).
@@ -68,7 +68,7 @@ rollback;
 Never change the schema in the Supabase dashboard or SQL editor. If production truly must be fixed by hand:
 
 1. Apply the fix in production.
-2. The same day, run `npm run db:new <name>` (expect its drift check to show your hotfix) and write the identical SQL into the new file.
+2. The same day, create the file with `npx supabase migration new <name>` (not `npm run db:new`: its drift check would fail on your hotfix and never create the file) and write the identical SQL into it.
 3. Mark it applied **without running it again**: `npx supabase migration repair --remote --status applied <timestamp>`.
 4. Do this before any other push. Otherwise the next push runs the hotfix SQL on production a second time.
 5. Finish with `npm run db:drift` passing, then commit.

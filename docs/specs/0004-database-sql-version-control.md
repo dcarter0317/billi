@@ -133,9 +133,9 @@ This is a workflow decision on the existing stack, so the table lists workflow l
 | `db:new` | `npm run db:drift && supabase migration new` | Check production has no hand edits, then create an empty timestamped migration (`npm run db:new add_bill_category`). |
 | `db:check` | `supabase migration list && supabase db push --dry-run` | Show local vs production history and preview what a push would apply. Must exit non zero when production has versions the repo lacks (verify in build task 6; if the dry run does not, add that comparison to the script). |
 | `db:push` | `npm run db:check && supabase db push && npm run db:drift` | Apply pending migrations, then confirm no difference remains. |
-| `db:drift` | `node scripts/db-drift.mjs` | Runs `supabase db diff --linked`, drops blank lines, SQL comments, and lines listed in `supabase/drift-allowlist.txt`, prints anything left, and exits 1 if anything is left. |
+| `db:drift` | `node scripts/db-drift.mjs` | Runs `supabase db diff --remote`, drops blank lines, SQL comments, and lines listed in `supabase/drift-allowlist.txt`, prints anything left, and exits 1 if anything is left. |
 
-The drift check runs at the start of a change and after a push, not just before a push, because `db diff --linked` may also report local migrations that production has not run yet, which would fail every legitimate push. If you have several pending migrations at once, run `db:push` before starting another `db:new`.
+The drift check runs at the start of a change and after a push, not just before a push, because `db diff --remote` may also report local migrations that production has not run yet, which would fail every legitimate push. If you have several pending migrations at once, run `db:push` before starting another `db:new`.
 
 **Docker and password**: `db pull`, `db diff`, and therefore `db:new`, `db:push`, and `db:drift` need Docker running (the CLI uses a temporary shadow database). The database password is in the Supabase dashboard (Project Settings, Database; reset it there if lost). Run `export SUPABASE_DB_PASSWORD=…` once per terminal session so the scripts do not prompt several times. Never write it to a file in the repo.
 
@@ -161,18 +161,18 @@ rollback;
 -- repeat with user_seed_b, then once without set_config: both tables return 0 rows
 ```
 
-**Emergency fix rule**: if production must be fixed by hand, write the identical SQL as a migration the same day with `npm run db:new` (expect its drift check to show your hotfix), then immediately mark it applied without running it again: `npx supabase migration repair --status applied <timestamp>`. Do this before any other push, or the next push runs the hotfix SQL on production a second time. Finish with `npm run db:drift` passing.
+**Emergency fix rule**: if production must be fixed by hand, write the identical SQL as a migration the same day with `npx supabase migration new <name>` (not `npm run db:new`: its drift check would fail on your hotfix and never create the file), then immediately mark it applied without running it again: `npx supabase migration repair --remote --status applied <timestamp>`. Do this before any other push, or the next push runs the hotfix SQL on production a second time. Finish with `npm run db:drift` passing.
 
 **Guardrails**:
-- Never run `supabase db reset --linked`; it wipes production. `db:reset` is local only.
+- Never run `supabase db reset --remote`; it wipes production. `db:reset` is local only.
 - Never use `supabase db push --include-all` unless you understand why history is out of order; it bypasses that protection.
 - Never pass `--include-seed` to `db push`.
 
 **Rollback rule**: migrations only go forward. Never edit a migration that production has run; fix mistakes with a new migration.
 
 **Backup and recovery for the baseline step** (one time):
-- Before the repair, save `select * from supabase_migrations.schema_migrations` output, and run `npx supabase db dump --linked -f ~/billi-backups/2026-11-23-schema.sql` and `npx supabase db dump --linked --data-only -f ~/billi-backups/2026-11-23-data.sql`. Keep them **outside the repo**; the data dump holds real users' financial data.
-- If the pull fails after the repair, restore history with `npx supabase migration repair --status applied 20260220215636 20260220225803 20260220230642`. The repair never changes the schema itself.
+- Before the repair, save `select * from supabase_migrations.schema_migrations` output, and run `npx supabase db dump --remote -f ~/billi-backups/2026-11-23-schema.sql` and `npx supabase db dump --remote --data-only -f ~/billi-backups/2026-11-23-data.sql`. Keep them **outside the repo**; the data dump holds real users' financial data.
+- If the pull fails after the repair, restore history with `npx supabase migration repair --remote --status applied 20260220215636 20260220225803 20260220230642`. The repair never changes the schema itself.
 - When `db pull` asks whether to update the remote migration history, answer **yes**. Answering no means the first push tries to replay the whole baseline on production.
 
 ### Value sourcing
@@ -182,8 +182,8 @@ rollback;
 | Link CLI to production | Project ref `rxvnoufalanogswhzmva` | `.mcp.json` and the Supabase dashboard |
 | Link, push, diff | Database password | Supabase dashboard, Project Settings, Database; typed at the CLI prompt or exported as `SUPABASE_DB_PASSWORD` in your shell session; never in a repo file, including `.env` |
 | Local Postgres version | `17` | Production `server_version` 17.11 (read 2026-11-23) |
-| Drift allowlist | Harmless diff lines | Whatever `db diff --linked` still prints after the baseline that is not a real difference, each with a reason, in `supabase/drift-allowlist.txt` |
-| Backups | Schema and data dumps | `supabase db dump --linked`, saved to `~/billi-backups/`, outside the repo |
+| Drift allowlist | Harmless diff lines | Whatever `db diff --remote` still prints after the baseline that is not a real difference, each with a reason, in `supabase/drift-allowlist.txt` |
+| Backups | Schema and data dumps | `supabase db dump --remote`, saved to `~/billi-backups/`, outside the repo |
 | CLI authentication | Supabase access token | `npx supabase login`, stored in the macOS keychain |
 | Repair history | Versions `20260220215636`, `20260220225803`, `20260220230642` | Production history table (read 2026-11-23) |
 | Baseline content | Every `public` object | `supabase db pull` against production |
@@ -203,8 +203,8 @@ Ordered as a tracer bullet: tasks 1 to 3 run the thinnest real thread end to end
 
 1. [x] Install the CLI (`npm i -D --save-exact supabase`), run `npx supabase init` (answer no to the editor setting prompts), set `[db] major_version = 17` in `config.toml`, and confirm `[db.seed]` points at `./seed.sql`. In `.gitignore`, keep `*.sql` and add `!supabase/migrations/*.sql` and `!supabase/seed.sql` (the CLI's own `supabase/.gitignore` covers its local folders). Check with `git check-ignore -v`. Satisfies **AC-4**, **AC-5**
 2. Start Docker. `npx supabase login`, `npx supabase link --project-ref rxvnoufalanogswhzmva`, then take the backups (see *Backup and recovery*), and run the inventory queries on production and save the counts. Satisfies **AC-1**
-3. `npx supabase migration repair --status reverted 20260220215636 20260220225803 20260220230642` (history only), then `npx supabase db pull`, answering **yes** to updating the remote history. Satisfies **AC-1**, **AC-3**
-4. `npx supabase start`, `npx supabase db reset` (replays with no errors), run the inventory queries locally and compare with production. Then run `npx supabase db diff --linked`; fix any real difference in the baseline, and list each harmless leftover line with a reason in `supabase/drift-allowlist.txt`. Satisfies **AC-1**, **AC-2**
+3. `npx supabase migration repair --remote --status reverted 20260220215636 20260220225803 20260220230642` (history only), then `npx supabase db pull --remote`, answering **yes** to updating the remote history. Satisfies **AC-1**, **AC-3**
+4. `npx supabase start`, `npx supabase db reset` (replays with no errors), run the inventory queries locally and compare with production. Then run `npx supabase db diff --remote`; fix any real difference in the baseline, and list each harmless leftover line with a reason in `supabase/drift-allowlist.txt`. Satisfies **AC-1**, **AC-2**
 5. Write `supabase/seed.sql` (two fake users, each with one profile, three bills including one installment bill, and two payment records), reset again, and run the RLS check for both users and with no claims. Satisfies **AC-6**
 6. Write `scripts/db-drift.mjs` and add the seven npm scripts. Prove the history guard: move the baseline file out of `supabase/migrations/` temporarily, run `npm run db:check`, expect a non zero exit with a "not found in local migrations" style error, then move it back. The "applies only pending" half is proven by the first real migration that goes through `db:push`. Satisfies **AC-2**, **AC-5**, **AC-7**
 7. Write `supabase/README.md`: daily flow, Docker and password notes, emergency fix rule, guardrails, rollback rule, backup and recovery, and the fresh project checklist of non SQL settings. Satisfies **AC-8**

@@ -22,7 +22,7 @@ Utility functions for date calculations, pay period logic, and currency formatti
 - **Duplication**: pay period logic exists in both UserPreferencesContext (config store) and date.ts (calculations); changes require updates in both
 - **No timezone handling**: all dates are naive (local time); no UTC conversion
 - **Validation results**: validators return a result object instead of throwing; `hooks/useBillForm.ts` debounces them per field and runs `validateBillForm` on save
-- **Occurrence list lives in `billForm.ts`**: add new bill occurrence types to `OCCURRENCES` there, then update `date.ts` recurrence logic to match
+- **Occurrence list lives in `billForm.ts`**: `Occurrence` is derived from the `Bill['occurrence']` union in `context/BillContext.tsx`, so a new occurrence type needs three edits: add it to that union first, then to `OCCURRENCES` in `billForm.ts`, then update the `date.ts` recurrence logic (and the 9 type list above)
 
 ## Gotchas
 

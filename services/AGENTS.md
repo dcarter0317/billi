@@ -29,7 +29,7 @@ Centralized setup and configuration for external services: Clerk for authenticat
 - **Anon key is public**: Supabase anon key is exposed in client code; all security depends on RLS policies, not key secrecy
 - **RLS policies required**: without Row Level Security on Supabase tables, any authenticated user can read/write any row; policies must verify user_id matches
 - **Token caching applies globally**: both Clerk auth and Supabase requests use the same cached token from secure store; a cache miss blocks both flows
-- **Reminder cap**: at most 60 reminders are scheduled (soonest first) because iOS keeps only 64 pending local notifications; later bills get scheduled on a later reschedule
+- **Reminder cap**: at most 60 reminders are scheduled (soonest first) because iOS keeps only 64 pending local notifications; later bills get scheduled on a later reschedule. A reschedule only happens when `hooks/useBillReminders.ts` runs: on mount, when the bills list, the notification toggle, the reminder days or the currency change (including after `refreshBills` replaces the list). There is no timer or app state trigger, so an unchanged session does not top the schedule up
 - **Reschedule wipes everything**: `cancelAllScheduledNotificationsAsync` clears all of the app's scheduled notifications, so never schedule other notification types separately without changing this
 
 ## Related specs
