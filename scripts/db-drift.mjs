@@ -51,7 +51,7 @@ const isWindows = process.platform === 'win32';
 const binPath = join(root, 'node_modules', '.bin', isWindows ? 'supabase.cmd' : 'supabase');
 // With shell: true on Windows a path containing spaces (C:\Users\Jane Doe\...) must be quoted
 const bin = isWindows ? `"${binPath}"` : binPath;
-const result = spawnSync(bin, ['db', 'diff', '--remote'], {
+const result = spawnSync(bin, ['db', 'diff', '--remote', '--output-format', 'text'], {
   cwd: root,
   encoding: 'utf8',
   stdio: ['inherit', 'pipe', 'inherit'],

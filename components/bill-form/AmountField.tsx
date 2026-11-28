@@ -11,10 +11,11 @@ interface Props {
     onBlur?: () => void;
     error?: string;
     hint?: string;
+    disabled?: boolean;
 }
 
 /** Currency input with an inline error or hint. */
-export function AmountField({ label, value, currencySymbol, onChangeText, onBlur, error, hint }: Props) {
+export function AmountField({ label, value, currencySymbol, onChangeText, onBlur, error, hint, disabled }: Props) {
     const theme = useTheme();
     const messageStyle = { color: theme.colors.error, marginLeft: 4, marginBottom: 12 };
     return (
@@ -31,6 +32,7 @@ export function AmountField({ label, value, currencySymbol, onChangeText, onBlur
                 left={<TextInput.Affix text={currencySymbol} />}
                 contentStyle={{ paddingLeft: 24 }}
                 error={!!error}
+                disabled={disabled}
             />
             {!!error && <Text variant="bodySmall" style={messageStyle}>{error}</Text>}
             {!!hint && !error && <Text variant="bodySmall" style={messageStyle}>⚠ {hint}</Text>}

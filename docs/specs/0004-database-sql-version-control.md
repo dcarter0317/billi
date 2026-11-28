@@ -131,9 +131,9 @@ This is a workflow decision on the existing stack, so the table lists workflow l
 | `db:stop` | `supabase stop` | Stop it. |
 | `db:reset` | `supabase db reset` | Drop the local database and replay every migration plus `seed.sql`. |
 | `db:new` | `npm run db:drift && supabase migration new` | Check production has no hand edits, then create an empty timestamped migration (`npm run db:new add_bill_category`). |
-| `db:check` | `supabase migration list && supabase db push --dry-run` | Show local vs production history and preview what a push would apply. Must exit non zero when production has versions the repo lacks (verify in build task 6; if the dry run does not, add that comparison to the script). |
-| `db:push` | `npm run db:check && supabase db push && npm run db:drift` | Apply pending migrations, then confirm no difference remains. |
-| `db:drift` | `node scripts/db-drift.mjs` | Runs `supabase db diff --remote`, drops blank lines, SQL comments, and lines listed in `supabase/drift-allowlist.txt`, prints anything left, and exits 1 if anything is left. |
+| `db:check` | `supabase migration list --remote && supabase db push --dry-run --remote` | Show local vs production history and preview what a push would apply. Must exit non zero when production has versions the repo lacks (verify in build task 6; if the dry run does not, add that comparison to the script). |
+| `db:push` | `npm run db:check && supabase db push --remote && npm run db:drift` | Apply pending migrations, then confirm no difference remains. |
+| `db:drift` | `node scripts/db-drift.mjs` | Runs `supabase db diff --remote --output-format text` (text output, because the CLI switches to JSON when it detects a coding agent), drops blank lines, SQL comments, and lines listed in `supabase/drift-allowlist.txt`, prints anything left, and exits 1 if anything is left. |
 
 The drift check runs at the start of a change and after a push, not just before a push, because `db diff --remote` may also report local migrations that production has not run yet, which would fail every legitimate push. If you have several pending migrations at once, run `db:push` before starting another `db:new`.
 
@@ -161,7 +161,7 @@ rollback;
 -- repeat with user_seed_b, then once without set_config: both tables return 0 rows
 ```
 
-**Emergency fix rule**: if production must be fixed by hand, write the identical SQL as a migration the same day with `npx supabase migration new <name>` (not `npm run db:new`: its drift check would fail on your hotfix and never create the file), then immediately mark it applied without running it again: `npx supabase migration repair --remote --status applied <timestamp>`. Do this before any other push, or the next push runs the hotfix SQL on production a second time. Finish with `npm run db:drift` passing.
+**Emergency fix rule**: if production must be fixed by hand, write the identical SQL as a migration the same day with `npx supabase migration new <name>` (not `npm run db:new`: its drift check would fail on your hotfix and never create the file), then immediately mark it applied without running it again: `npx supabase migration repair --remote --status applied <timestamp>`. Do this before any other push, or the next push runs the hotfix SQL on production a second time. If you already have a local migration that production has not run, do not push it first: after the hotfix is recorded, rename the pending file so its timestamp is later than the hotfix migration's (a plain rename, since production has not run it), run `npm run db:reset`, and then resume the daily flow. Without the rename the push refuses, because production's history already holds a newer version. Finish with `npm run db:drift` passing.
 
 **Guardrails**:
 - Never run `supabase db reset --remote`; it wipes production. `db:reset` is local only.

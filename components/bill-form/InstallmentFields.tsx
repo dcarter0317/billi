@@ -27,6 +27,8 @@ interface Props {
     startDate: Date;
     onPressStartDate: () => void;
     endDate: string;
+    /** Locks every control, for example while a save is running. */
+    disabled?: boolean;
 }
 
 const digitsOnly = (text: string) => text.replace(/[^0-9]/g, '');
@@ -48,6 +50,7 @@ export function InstallmentFields(p: Props) {
                 placeholder="0.00"
                 left={<TextInput.Affix text={p.currencySymbol} />}
                 contentStyle={{ paddingLeft: 24 }}
+                disabled={p.disabled}
             />
 
             <AmountField
@@ -58,6 +61,7 @@ export function InstallmentFields(p: Props) {
                 onBlur={p.onAmountBlur}
                 error={p.amountError}
                 hint={p.amountHint}
+                disabled={p.disabled}
             />
 
             <TextInput
@@ -68,6 +72,7 @@ export function InstallmentFields(p: Props) {
                 keyboardType="number-pad"
                 style={formStyles.input}
                 placeholder="e.g. 4"
+                disabled={p.disabled}
             />
 
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
@@ -79,18 +84,21 @@ export function InstallmentFields(p: Props) {
                     keyboardType="number-pad"
                     style={[formStyles.input, { flex: 1 }]}
                     placeholder="0"
+                    disabled={p.disabled}
                 />
                 <View style={{ flexDirection: 'row', gap: 5 }}>
                     <IconButton
                         icon="minus"
                         mode="contained"
                         size={24}
+                        disabled={p.disabled}
                         onPress={() => p.onPaidInstallmentsChange(Math.max(0, paid - 1).toString())}
                     />
                     <IconButton
                         icon="plus"
                         mode="contained"
                         size={24}
+                        disabled={p.disabled}
                         onPress={() => p.onPaidInstallmentsChange(Math.min(parseInt(p.totalInstallments) || Infinity, paid + 1).toString())}
                     />
                 </View>
@@ -101,6 +109,7 @@ export function InstallmentFields(p: Props) {
                 <View style={{ flexDirection: 'row', gap: 10 }}>
                     <Button
                         mode={p.recurrence === 'bi-weekly' ? 'contained' : 'outlined'}
+                        disabled={p.disabled}
                         onPress={() => p.onRecurrenceChange('bi-weekly')}
                         style={{ flex: 1 }}
                     >
@@ -108,6 +117,7 @@ export function InstallmentFields(p: Props) {
                     </Button>
                     <Button
                         mode={p.recurrence === 'monthly' ? 'contained' : 'outlined'}
+                        disabled={p.disabled}
                         onPress={() => p.onRecurrenceChange('monthly')}
                         style={{ flex: 1 }}
                     >
@@ -116,7 +126,7 @@ export function InstallmentFields(p: Props) {
                 </View>
             </View>
 
-            <PressableField label="Start Date" value={formatDate(p.startDate)} icon="calendar" onPress={p.onPressStartDate} />
+            <PressableField label="Start Date" value={formatDate(p.startDate)} icon="calendar" onPress={p.onPressStartDate} disabled={p.disabled} />
 
             <TextInput
                 label="End Date (Calculated)"

@@ -1,4 +1,4 @@
-import React, { createContext, useContext, useState, ReactNode, useEffect } from 'react';
+import React, { createContext, useContext, useState, ReactNode, useEffect, useRef } from 'react';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { parseDate, formatDate } from '../utils/date';
 import { getCurrencySymbol, formatAmount } from '../utils/currency';
@@ -169,10 +169,16 @@ export function BillProvider({ children }: { children: ReactNode }) {
         return db;
     };
 
+    // Each load gets a number; a load that finishes after a newer one started belongs to a
+    // previous account (or an older refresh) and must not touch the state
+    const loadSeq = useRef(0);
+
     const refreshBills = async () => {
         if (!isLoaded || (isSignedIn && !user)) {
             return;
         }
+        const seq = ++loadSeq.current;
+        const isCurrent = () => seq === loadSeq.current;
         setLoading(true);
         let loadedOk = false;
         try {
@@ -184,6 +190,7 @@ export function BillProvider({ children }: { children: ReactNode }) {
                     .order('order', { ascending: true });
 
                 if (error) throw error;
+                if (!isCurrent()) return;
                 if (data) {
                     setBillsState(data.map(mapDbBillToLocal));
                     loadedOk = true;
@@ -192,6 +199,7 @@ export function BillProvider({ children }: { children: ReactNode }) {
             }
 
             const stored = await AsyncStorage.getItem(STORAGE_KEY);
+            if (!isCurrent()) return;
             if (stored) {
                 setBillsState(JSON.parse(stored));
             } else {
@@ -199,10 +207,11 @@ export function BillProvider({ children }: { children: ReactNode }) {
             }
             loadedOk = true;
         } catch (err: any) {
+            if (!isCurrent()) return;
             console.error('Error loading bills detail:', err.message, err.code, err);
             setError('Failed to load bills.');
         } finally {
-            setLoading(false);
+            if (isCurrent()) setLoading(false);
             // A failed first load must not count as loaded, or the edit screen would
             // wrongly report "this bill no longer exists"
             if (loadedOk) setHasLoaded(true);

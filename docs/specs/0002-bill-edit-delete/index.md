@@ -41,7 +41,7 @@ Add a `delete_bill` database function with `SECURITY INVOKER`, one shared delete
 
 **Data model sketch**:
 - `bills`: unchanged.
-- `transactions`: unchanged columns. `bill_id` must allow empty (the TypeScript `Transaction.bill_id` already is `string | null`). Verify in Supabase; if `NOT NULL`, run `alter table public.transactions alter column bill_id drop not null;`.
+- `transactions`: unchanged columns. `bill_id` must allow empty (the TypeScript `Transaction.bill_id` already is `string | null`). Verify in Supabase; if `NOT NULL`, add a migration with `alter table public.transactions alter column bill_id drop not null;` (spec 0004), never a direct change in the SQL editor.
 - New function (use the real type of `bills.id`; uuid shown):
 
 ```sql
@@ -183,9 +183,9 @@ Ordered by Tracer Bullet: first a thin delete thread through database, context a
 
 **Strategy**: additive, no strangler needed. The database change comes first and does not affect the app version already in users' hands.
 **Phases**:
-1. Done: `delete_bill` exists in production and `transactions.bill_id` allows empty (checked 2026-11-23). Spec 0004's baseline migration captures both. Any further database change for this feature goes through a migration per spec 0004, not the SQL editor. Old app versions keep working because they never call it.
+1. Done: `delete_bill` exists in production and `transactions.bill_id` allows empty (checked 2026-11-23). Spec 0004's baseline migration will capture both once it is pulled (still pending), so `delete_bill` is not in `supabase/migrations/` yet and a fresh replay will not contain it until then. Any further database change for this feature goes through a migration per spec 0004, not the SQL editor. Old app versions keep working because they never call it.
 2. Ship the app build that calls `delete_bill` (build plan tasks 2 to 11).
-**Rollback**: revert the app build. The function and the nullable column can stay, since nothing else depends on them. To remove the function, run `drop function public.delete_bill(uuid, boolean);`.
+**Rollback**: revert the app build. The function and the nullable column can stay, since nothing else depends on them. To remove the function, add a migration containing `drop function public.delete_bill(uuid, boolean);` (spec 0004), never a direct drop in the SQL editor.
 **Risks**: the app is released before the function exists (every delete then fails, and the bill is restored with an error, so no data is lost); the `bills.id` type is not uuid (use the real type in the function signature); row level security rules block the history update (the function would then fail whole, so check with a test bill first).
 
 Decision history (Context, Options considered, Rationale): [rationale.md](./rationale.md). Verify steps: [verify.md](./verify.md).

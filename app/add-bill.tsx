@@ -51,7 +51,7 @@ export default function AddBillScreen() {
 
                     <Card style={styles.formCard}>
                         <Card.Content pointerEvents={form.busy ? 'none' : 'auto'}>
-                            <CountedInput
+                            <CountedInput disabled={form.busy}
                                 label="Payee"
                                 value={form.title}
                                 maxLength={100}
@@ -62,7 +62,7 @@ export default function AddBillScreen() {
                             />
 
                             {occurrence !== 'Installments' && (
-                                <AmountField
+                                <AmountField disabled={form.busy}
                                     label="Amount"
                                     value={form.amount}
                                     currencySymbol={currencySymbol}
@@ -73,10 +73,10 @@ export default function AddBillScreen() {
                                 />
                             )}
 
-                            <PressableField label="Occurrence" value={occurrence} icon="repeat" onPress={() => setShowOccurrencePicker(true)} />
+                            <PressableField disabled={form.busy} label="Occurrence" value={occurrence} icon="repeat" onPress={() => setShowOccurrencePicker(true)} />
 
                             {occurrence === 'Installments' ? (
-                                <InstallmentFields
+                                <InstallmentFields disabled={form.busy}
                                     currencySymbol={currencySymbol}
                                     totalAmount={form.installmentTotalAmount}
                                     onTotalAmountChange={form.setInstallmentTotalAmount}
@@ -97,7 +97,7 @@ export default function AddBillScreen() {
                                 />
                             ) : (
                                 <View>
-                                    <PressableField
+                                    <PressableField disabled={form.busy}
                                         label={weekly ? 'Repeats On' : 'Due Day'}
                                         value={dueDaysLabel}
                                         icon="calendar-text"
@@ -116,10 +116,11 @@ export default function AddBillScreen() {
                                 </View>
                             )}
 
-                            <PressableField label="Category" value={form.category} icon="chevron-down" onPress={() => setShowCategoryPicker(true)} />
+                            <PressableField disabled={form.busy} label="Category" value={form.category} icon="chevron-down" onPress={() => setShowCategoryPicker(true)} />
 
                             {form.category === 'Custom' && (
                                 <TextInput
+                                    disabled={form.busy}
                                     label="Custom Category Name"
                                     value={form.customCategory}
                                     onChangeText={form.setCustomCategory}
@@ -149,14 +150,14 @@ export default function AddBillScreen() {
                                     onPress={() => form.setIsCleared(!form.isCleared)}
                                     color={theme.colors.primary}
                                 />
-                                <TouchableOpacity onPress={() => form.setIsCleared(!form.isCleared)}>
+                                <TouchableOpacity disabled={form.busy} onPress={() => form.setIsCleared(!form.isCleared)}>
                                     <Text variant="bodyLarge">Payment Cleared</Text>
                                 </TouchableOpacity>
                             </View>
 
                             <Divider style={{ marginVertical: 16 }} />
 
-                            <CountedInput
+                            <CountedInput disabled={form.busy}
                                 label="Notes"
                                 value={form.notes}
                                 maxLength={500}

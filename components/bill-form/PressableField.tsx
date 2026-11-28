@@ -8,12 +8,13 @@ interface Props {
     value: string;
     icon: string;
     onPress: () => void;
+    disabled?: boolean;
 }
 
 /** Read only input that opens a picker when tapped. */
-export function PressableField({ label, value, icon, onPress }: Props) {
+export function PressableField({ label, value, icon, onPress, disabled }: Props) {
     return (
-        <TouchableOpacity onPress={onPress} activeOpacity={0.7}>
+        <TouchableOpacity onPress={onPress} activeOpacity={0.7} disabled={disabled}>
             <View pointerEvents="none">
                 <TextInput
                     label={label}

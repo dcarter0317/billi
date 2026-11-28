@@ -229,6 +229,9 @@ export function useBillForm() {
     // that window can never become the "unchanged" baseline and slip past the discard prompt
     const settling = isEdit && !!editingBill && baseline === null;
 
+    // The bills are still loading, so the bill is not known yet: saving now would report it missing
+    const loadingBill = isEdit && !editingBill && !hasLoaded;
+
     const isDirty = isEdit && baseline !== null && snapshot !== baseline;
     const guardLeaving = isDirty && !saved && !allowLeave;
 
@@ -286,7 +289,7 @@ export function useBillForm() {
     }, [isEdit, hasLoaded, editingBill, deleteFlow.deleting]);
 
     const submit = async () => {
-        if (submitting.current || saving || saved) return;
+        if (submitting.current || saving || saved || settling || loadingBill) return;
         submitting.current = true;
         setSaving(true);
         try {
@@ -387,7 +390,7 @@ export function useBillForm() {
         saving,
         saved,
         /** Saving, deleting or still loading the bill into the form: controls should be disabled. */
-        busy: saving || saved || allowLeave || deleteFlow.deleting || settling,
+        busy: saving || saved || allowLeave || deleteFlow.deleting || settling || loadingBill,
         deleteFlow,
         canDelete: isEdit && !!editingBill,
         requestDelete: () => { if (editingBill) deleteFlow.requestDelete(targetFromBill(editingBill)); },

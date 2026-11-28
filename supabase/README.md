@@ -70,7 +70,7 @@ Never change the schema in the Supabase dashboard or SQL editor. If production t
 1. Apply the fix in production.
 2. The same day, create the file with `npx supabase migration new <name>` (not `npm run db:new`: its drift check would fail on your hotfix and never create the file) and write the identical SQL into it.
 3. Mark it applied **without running it again**: `npx supabase migration repair --remote --status applied <timestamp>`.
-4. Do this before any other push. Otherwise the next push runs the hotfix SQL on production a second time.
+4. Do this before any other push. Otherwise the next push runs the hotfix SQL on production a second time. If you already have a local migration production has not run, rename that file afterwards so its timestamp is later than the hotfix migration's (a plain rename, since production has not run it), then run `npm run db:reset`. Without the rename the push refuses, because production's history already holds a newer version.
 5. Finish with `npm run db:drift` passing, then commit.
 
 ## Guardrails
@@ -91,7 +91,7 @@ npx supabase db dump --remote -f ~/billi-backups/$(date +%F)-schema.sql
 npx supabase db dump --remote --data-only -f ~/billi-backups/$(date +%F)-data.sql
 ```
 
-To rebuild the schema on a fresh project: link the CLI to it, run `npm run db:push`, then work through the checklist below. To restore data, load the data dump with `psql` against the new project's connection string.
+To rebuild the schema on a fresh project: link the CLI to it, run `npm run db:push`, then work through the checklist below. To restore data, load the data dump with `psql` against the new project's connection string. **When you are done, link the CLI back to production** (`npx supabase link --project-ref rxvnoufalanogswhzmva`). Until you do, every `--remote` command, including `npm run db:push`, targets the replacement project.
 
 The one time baseline (2026-11-23) marked the three original February history entries as `reverted`. If you ever need to undo that repair (it changes history only, never the schema):
 
