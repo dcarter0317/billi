@@ -16,6 +16,8 @@ import { DayPickerModal } from '../components/bill-form/DayPickerModal';
 import { DatePickerModal } from '../components/bill-form/DatePickerModal';
 import { InstallmentFields } from '../components/bill-form/InstallmentFields';
 import { RecurrenceWarningModal } from '../components/bill-form/RecurrenceWarningModal';
+import { DiscardChangesModal } from '../components/bill-form/DiscardChangesModal';
+import { DeleteBillDialog } from '../components/DeleteBillDialog';
 import { formStyles } from '../components/bill-form/formStyles';
 
 export default function AddBillScreen() {
@@ -170,7 +172,7 @@ export default function AddBillScreen() {
                     <Button
                         mode="contained"
                         loading={form.saving}
-                        disabled={form.saving}
+                        disabled={form.busy}
                         onPress={form.save}
                         style={styles.saveButton}
                         contentStyle={styles.saveButtonContent}
@@ -178,9 +180,23 @@ export default function AddBillScreen() {
                         {form.isEdit ? 'Update Bill' : 'Add Bill'}
                     </Button>
 
-                    <Button mode="text" onPress={form.goBack} style={styles.cancelButton}>
+                    <Button mode="text" onPress={form.goBack} disabled={form.busy} style={styles.cancelButton}>
                         Cancel
                     </Button>
+
+                    {form.canDelete && (
+                        <Button
+                            mode="outlined"
+                            icon="delete"
+                            textColor={theme.colors.error}
+                            disabled={form.busy}
+                            onPress={form.requestDelete}
+                            style={[styles.deleteButton, { borderColor: theme.colors.error }]}
+                            accessibilityLabel="Delete this bill"
+                        >
+                            Delete bill
+                        </Button>
+                    )}
                 </ScrollView>
 
                 <Snackbar
@@ -222,6 +238,12 @@ export default function AddBillScreen() {
                     onChange={form.setInstallmentStartDate}
                     onClose={() => setShowStartDatePicker(false)}
                 />
+                <DeleteBillDialog flow={form.deleteFlow} />
+                <DiscardChangesModal
+                    visible={form.discardPromptVisible}
+                    onKeepEditing={form.keepEditing}
+                    onDiscard={form.discard}
+                />
                 <RecurrenceWarningModal
                     change={form.recurrenceWarning}
                     onCancel={form.cancelRecurrenceChange}
@@ -256,6 +278,9 @@ const styles = StyleSheet.create({
     },
     cancelButton: {
         marginTop: 8,
+    },
+    deleteButton: {
+        marginTop: 16,
     },
     switchRow: {
         flexDirection: 'row',

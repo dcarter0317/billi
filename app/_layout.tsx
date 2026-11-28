@@ -17,6 +17,12 @@ import AuthScreen from "../components/AuthScreen";
 import WelcomeScreen from "../components/WelcomeScreen";
 import { useBillReminders } from "../hooks/useBillReminders";
 
+// Keeps the tabs underneath any screen opened by a direct link or a page reload, so back has
+// somewhere to go (for example from a cold loaded edit bill URL).
+export const unstable_settings = {
+    initialRouteName: '(tabs)',
+};
+
 function RootLayoutContent() {
     const { preferences, isAuthenticated } = usePreferences();
     const { isLoaded: userLoaded, user } = useUser();

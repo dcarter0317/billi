@@ -8,20 +8,23 @@
 
 ## At a Glance
 
-| Order | Feature | Phase | Status |
-|-------|---------|-------|--------|
-| — | Authentication (Clerk) | Foundation | existing |
-| — | Database & API (Supabase) | Foundation | existing |
-| — | Core UI framework & theming | Foundation | existing |
-| — | Design system (React Native Paper) | Foundation | existing |
-| 1 | Enhanced bill creation & validation | Slice 1 | in-progress |
-| 2 | Edit and delete bills | Slice 1 | planned |
-| 3 | Bill status management | Slice 1 | planned |
-| 4 | Pay period recurrence clarity | Slice 1 | planned |
-| 5 | Bill reminders & notifications | Slice 2 | planned |
-| 6 | Data export & backup | Slice 3 | planned |
-| 7 | Performance & offline support | Cross-cutting | planned |
-| 8 | Accessibility (WCAG) improvements | Cross-cutting | planned |
+| Order | Feature                             | Phase         | Status      |
+| ----- | ----------------------------------- | ------------- | ----------- |
+| —     | Authentication (Clerk)              | Foundation    | existing    |
+| —     | Database & API (Supabase)           | Foundation    | existing    |
+| —     | Core UI framework & theming         | Foundation    | existing    |
+| —     | Design system (React Native Paper)  | Foundation    | existing    |
+| 1     | Enhanced bill creation & validation | Slice 1       | in-progress |
+| 2     | Edit and delete bills               | Slice 1       | in-progress |
+| 3     | Bill status management              | Slice 1       | in-progress |
+| 4     | Pay period recurrence clarity       | Slice 1       | planned     |
+| 5     | Bill reminders & notifications      | Slice 2       | in-progress |
+| 6     | Data export & backup                | Slice 3       | planned     |
+| 7     | Performance & offline support       | Cross-cutting | planned     |
+| 8     | Accessibility (WCAG) improvements   | Cross-cutting | planned     |
+| 9     | Database SQL under version control  | Foundation    | in-progress |
+| 10    | Honest add bill saves               | Slice 1       | planned     |
+| 11    | Delete single payment records       | Slice 1       | planned     |
 
 ## Foundation
 
@@ -42,15 +45,57 @@ Already built and stable. Auth via Clerk, database via Supabase, Expo + React Na
   - [x] Save flow & error handling (form validation before submit, loading states, retry logic, confirmation dialogs) — AC-8, AC-9, AC-10
 - [x] Verify it: `/check verify` bill creation works and feels smooth
 - [ ] Test it: `/test` Enhanced bill creation
-- [ ] `/architect` Bill editing and deletion (safety, confirmation flows)
-- [ ] `/develop` Bill editing and deletion
-- [ ] `/check verify` edit and delete flows
-- [ ] `/architect` Bill status management (paid/pending/overdue states, UI indicators)
-- [ ] `/develop` Bill status management
-- [ ] `/check verify` status tracking is reliable
+- [x] Design: `/architect` Bill editing and deletion [0002](../specs/0002-bill-edit-delete/index.md)
+- [ ] Build it: `/develop` Bill editing and deletion
+  - [x] Delete foundation (database function, context delete with rollback, shared dialog on the Bills list) — AC-1, AC-3, AC-4, AC-5, AC-11
+  - [x] Delete everywhere and dialog detail (payment count, installments line, accessibility, History, edit screen button) — AC-1, AC-2, AC-5, AC-10, AC-13
+  - [x] Honest edit saves (updateBill throws, hasLoaded, real error messages, bill no longer exists) — AC-7, AC-8, AC-10, AC-11
+  - [x] Unsaved changes guard on the edit screen — AC-9
+  - [ ] Payment record delete, reminders check, accessibility pass — AC-6, AC-12, AC-13
+- [ ] Verify it: `/check verify` edit and delete flows
+- [x] Design: `/architect` Bill status management [0003](../specs/0003-bill-status-management.md)
+- [ ] Build it: `/develop` Bill status management
+  - [ ] Status helper, card pill, filter options (derived states, legacy flags, Overdue filter) — AC-1, AC-2, AC-3, AC-4
+  - [ ] Cleared implies Paid, locked Paid switch, add bill form rule — AC-5, AC-11
+  - [ ] Honest pay and undo (record errors, remove today's record, compensation) — AC-6, AC-7, AC-8
+  - [ ] Home overdue summary row, deep link, accessibility pass, reset unchanged — AC-9, AC-10, AC-11, AC-12
+- [ ] Verify it: `/check verify` status tracking is reliable
 - [ ] `/architect` Pay period recurrence UI (simplify 8-occurrence type picker, add guidance)
 - [ ] `/develop` Pay period recurrence clarity
 - [ ] `/check verify` users can configure pay period without confusion
+
+### 9. Database SQL under version control · in-progress
+
+Spec 0002 adds a `delete_bill` database function, but the repo ignores `*.sql`, so database changes live only in the Supabase editor.
+**Done when:** every database function and table change is kept in the repo and can be replayed on a fresh project.
+
+- [x] `/architect` Where database SQL lives (spec follow up from 0002) [0004](../specs/0004-database-sql-version-control.md)
+- [ ] Build it: `/develop` Database SQL under version control
+  - [x] CLI setup (exact pinned CLI, `supabase init`, Postgres 17, gitignore exceptions) — AC-4, AC-5
+  - [ ] Baseline from production (backups, history repair, `db pull`, local replay, inventory match, drift allowlist) — AC-1, AC-2, AC-3
+  - [ ] Seed data and RLS isolation check — AC-6
+  - [ ] Scripts and guards (`db-drift.mjs`, seven `db:*` scripts, history guard proof) and `supabase/README.md` — AC-5, AC-7, AC-8
+- [ ] Verify it: `/check verify` database rebuilds from the repo and drift is caught
+
+**Deferred** (from spec 0004, blocks nothing):
+- `early_access.user_id` is `uuid` but Clerk ids are text; fix the column or drop the table, as its own migration
+- `bills.user_id` and `transactions.user_id` allow empty; consider `not null`
+- Generate TypeScript types from the schema to replace hand written row types
+
+### 10. Honest add bill saves
+
+The add bill screen shows "Bill added" even when the add failed. Fix it the same way as edit, and consider the same unsaved changes prompt.
+**Done when:** a failed add shows a real error and keeps the form, and leaving a filled form asks first.
+
+- [ ] `/develop` Honest add bill saves
+- [ ] `/check verify` failed adds are visible
+
+### 11. Delete single payment records · needs a decision
+
+The PRD marks deleting one payment record as done, but no screen calls it. Orphaned history records also cannot be removed one at a time.
+**Done when:** you have decided whether to surface it, and a user can delete one payment record if you did.
+
+- [ ] `/architect` Surface payment record delete, or correct the PRD (spec follow up from 0002)
 
 ## Slice 2: Notifications & Reminders
 
@@ -58,8 +103,8 @@ Already built and stable. Auth via Clerk, database via Supabase, Expo + React Na
 
 **Done when:** User can enable bill reminders and choose how far in advance to be notified (e.g., 3 days before); receive push notifications at the configured time; tap notification to mark bill as paid; reminder settings persist in user preferences.
 
-- [ ] `/architect` Bill reminders & push notifications (notification service, scheduling, user preferences)
-- [ ] `/develop` Bill reminders feature
+- [ ] `/architect` Bill reminders & push notifications (notification service, scheduling, user preferences). Skipped so far: local reminders were built without a spec, so this is decision debt
+- [x] `/develop` Bill reminders feature (local reminders for unpaid bills in the next 30 days, before the due date and on the due date) · code in `services/notifications.ts`, `hooks/useBillReminders.ts`
 - [ ] `/check verify` reminders trigger at correct times and land on device
 - [ ] `/develop` Mark bills paid from notification
 - [ ] `/check verify` notification workflow closes the loop
@@ -83,6 +128,7 @@ Already built and stable. Auth via Clerk, database via Supabase, Expo + React Na
 **Done when:** App loads bills instantly from cache; sync happens in background without blocking UI; user can view cached bills offline; new bills drafted offline sync automatically when connectivity returns; no janky pauses or stalls.
 
 Woven through Slices 1, 2, 3 during `/develop`:
+
 - [ ] Local caching of bills and user data
 - [ ] Background sync without UI blocking
 - [ ] Offline read of cached data
@@ -95,6 +141,7 @@ Woven through Slices 1, 2, 3 during `/develop`:
 **Done when:** Screen reader reads all bill info correctly; buttons and inputs reachable via keyboard; text has sufficient color contrast (WCAG AA); pinch-to-zoom and system text size settings work; form labels and error messages are clear and associated with inputs.
 
 Woven through Slices 1, 2, 3 during `/develop`:
+
 - [ ] Screen reader testing and fixes
 - [ ] Keyboard navigation through forms and lists
 - [ ] Color contrast audit (WCAG AA minimum)

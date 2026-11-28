@@ -10,6 +10,7 @@ Centralized setup and configuration for external services: Clerk for authenticat
 |---|---|
 | `clerk.ts` | Clerk client setup, publishable key, token cache configuration |
 | `supabase.ts` | Supabase client init, token provider pattern, session initialization |
+| `notifications.ts` | Local bill reminder scheduling, notification permission, Android channel |
 
 ## Conventions
 
@@ -18,6 +19,8 @@ Centralized setup and configuration for external services: Clerk for authenticat
 - **JWT custom claim**: Clerk is configured with a custom JWT template 'supabase' that Supabase recognizes via RLS policies
 - **Initialization barrier**: supabase.ts exports waitForInitialization() to block queries until the token provider is set
 - **Environment variables**: Clerk publishable key and Supabase URL/anon key read from .env (EXPO_PUBLIC_* prefix for Expo)
+- **Reminders are local only**: `scheduleBillReminders` cancels every scheduled notification, then rebuilds from the current bills; `hooks/useBillReminders.ts` calls it (debounced 1 second) when bills or notification preferences change
+- **Reminder window**: unpaid occurrences in the next 30 days, fired at 9:00 local time, plus an optional "days before" reminder; notifications are a no op on web
 
 ## Gotchas
 
@@ -26,6 +29,8 @@ Centralized setup and configuration for external services: Clerk for authenticat
 - **Anon key is public**: Supabase anon key is exposed in client code; all security depends on RLS policies, not key secrecy
 - **RLS policies required**: without Row Level Security on Supabase tables, any authenticated user can read/write any row; policies must verify user_id matches
 - **Token caching applies globally**: both Clerk auth and Supabase requests use the same cached token from secure store; a cache miss blocks both flows
+- **Reminder cap**: at most 60 reminders are scheduled (soonest first) because iOS keeps only 64 pending local notifications; later bills get scheduled on a later reschedule
+- **Reschedule wipes everything**: `cancelAllScheduledNotificationsAsync` clears all of the app's scheduled notifications, so never schedule other notification types separately without changing this
 
 ## Related specs
 

@@ -1,5 +1,5 @@
-import React, { useState, useMemo } from 'react';
-import { View, ScrollView, StyleSheet, TouchableOpacity, Alert } from 'react-native';
+import React, { useState, useMemo, useEffect } from 'react';
+import { View, ScrollView, StyleSheet, TouchableOpacity } from 'react-native';
 import { Text, Card, useTheme, Avatar, IconButton, ActivityIndicator } from 'react-native-paper';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useFocusEffect } from '@react-navigation/native';
@@ -14,11 +14,14 @@ import FilterBar from '../../components/FilterBar';
 import { useBillFilters } from '../../hooks/useBillFilters';
 import { Transaction } from '../../types';
 import { sharedStyles } from '../../constants/sharedStyles';
+import { useDeleteBill, targetFromBill } from '../../hooks/useDeleteBill';
+import { DeleteBillDialog } from '../../components/DeleteBillDialog';
 
 export default function HistoryScreen() {
     const theme = useTheme();
     const router = useRouter();
-    const { bills, deleteBill } = useBills();
+    const { bills, transactionsVersion } = useBills();
+    const deleteFlow = useDeleteBill();
     const { user, isSignedIn } = useUser();
     const filters = useBillFilters('all');
     const { filterPeriod, selectedMonth, searchQuery, selectedCategory, intervals, preferences } = filters;
@@ -53,6 +56,12 @@ export default function HistoryScreen() {
             fetchTransactions();
         }, [isSignedIn, user])
     );
+
+    // Payment records changed (a bill was deleted, or a record removed): refetch
+    useEffect(() => {
+        if (transactionsVersion > 0) fetchTransactions();
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [transactionsVersion]);
 
     const { settledBills, paidTotal } = useMemo(() => {
         let source: (Transaction | Bill)[] = [];
@@ -169,30 +178,12 @@ export default function HistoryScreen() {
                                                 icon="delete-outline"
                                                 size={20}
                                                 iconColor={theme.colors.error}
+                                                accessibilityLabel={`Delete ${item.title}`}
                                                 onPress={() => {
-                                                    Alert.alert(
-                                                        'Delete Bill',
-                                                        `Are you sure you want to delete "${item.title}"? This will remove the bill and all its transaction history.`,
-                                                        [
-                                                            { text: 'Cancel', style: 'cancel' },
-                                                            {
-                                                                text: 'Delete',
-                                                                style: 'destructive',
-                                                                onPress: async () => {
-                                                                    try {
-                                                                        await supabase
-                                                                            .from('transactions')
-                                                                            .delete()
-                                                                            .eq('bill_id', item.bill_id);
-                                                                        await deleteBill(item.bill_id);
-                                                                        fetchTransactions();
-                                                                    } catch (err) {
-                                                                        console.error('Error deleting:', err);
-                                                                    }
-                                                                },
-                                                            },
-                                                        ]
-                                                    );
+                                                    const bill = bills.find(b => b.id === item.bill_id);
+                                                    deleteFlow.requestDelete(bill
+                                                        ? targetFromBill(bill)
+                                                        : { billId: item.bill_id, title: item.title, amount: item.amount });
                                                 }}
                                             />
                                         )}
@@ -210,6 +201,7 @@ export default function HistoryScreen() {
                     )}
                 </ScrollView>
             </View>
+            <DeleteBillDialog flow={deleteFlow} />
         </SafeAreaView>
     );
 }

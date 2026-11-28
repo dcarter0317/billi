@@ -31,19 +31,38 @@ export interface Bill {
     isRecurring?: boolean;
 }
 
+/** Thrown when a bill no longer exists on the server (or locally). */
+export class BillNotFoundError extends Error {
+    constructor() {
+        super('This bill no longer exists');
+        this.name = 'BillNotFoundError';
+    }
+}
+
+export interface DeleteBillOptions {
+    /** true: detach payment records (bill_id becomes null); false: delete them with the bill. */
+    keepHistory: boolean;
+}
+
 interface BillContextType {
     bills: Bill[];
     loading: boolean;
+    /** True once the first bills load (or cache read) has finished. */
+    hasLoaded: boolean;
+    /** Bumps whenever payment records change, so screens that show them can refetch. */
+    transactionsVersion: number;
     error: string | null;
     addBill: (bill: Omit<Bill, 'id'>) => Promise<void>;
     updateBill: (id: string, updates: Partial<Bill>) => Promise<void>;
-    deleteBill: (id: string) => Promise<void>;
+    deleteBill: (id: string, options: DeleteBillOptions) => Promise<void>;
     toggleBillStatus: (id: string, providedDueDate?: string) => Promise<void>;
     toggleClearStatus: (id: string, providedDueDate?: string) => Promise<void>;
     resetAllStatuses: () => Promise<void>;
     setBills: (bills: Bill[]) => Promise<void>;
     refreshBills: () => Promise<void>;
     deletePaymentRecord: (billId: string, recordId: string) => Promise<void>;
+    /** Writes a History row for a PAID or CLEARED action. Throws on failure. */
+    recordTransaction: (bill: Bill, type: 'PAID' | 'CLEARED') => Promise<void>;
 }
 
 const BillContext = createContext<BillContextType | undefined>(undefined);
@@ -55,6 +74,8 @@ export function BillProvider({ children }: { children: ReactNode }) {
     const [bills, setBillsState] = useState<Bill[]>([]);
     const [loading, setLoading] = useState(false);
     const [error, setError] = useState<string | null>(null);
+    const [hasLoaded, setHasLoaded] = useState(false);
+    const [transactionsVersion, setTransactionsVersion] = useState(0);
 
     const { user, isSignedIn, isLoaded } = useUser();
 
@@ -148,6 +169,7 @@ export function BillProvider({ children }: { children: ReactNode }) {
             return;
         }
         setLoading(true);
+        let loadedOk = false;
         try {
             if (isSignedIn && user) {
                 await waitForInitialization();
@@ -159,6 +181,7 @@ export function BillProvider({ children }: { children: ReactNode }) {
                 if (error) throw error;
                 if (data) {
                     setBillsState(data.map(mapDbBillToLocal));
+                    loadedOk = true;
                     return;
                 }
             }
@@ -169,11 +192,15 @@ export function BillProvider({ children }: { children: ReactNode }) {
             } else {
                 setBillsState([]);
             }
+            loadedOk = true;
         } catch (err: any) {
             console.error('Error loading bills detail:', err.message, err.code, err);
             setError('Failed to load bills.');
         } finally {
             setLoading(false);
+            // A failed first load must not count as loaded, or the edit screen would
+            // wrongly report "this bill no longer exists"
+            if (loadedOk) setHasLoaded(true);
         }
     };
 
@@ -234,6 +261,7 @@ export function BillProvider({ children }: { children: ReactNode }) {
             }
         } catch (err) {
             console.error(`Failed to record ${type} transaction:`, err);
+            throw err;
         }
     };
 
@@ -295,7 +323,7 @@ export function BillProvider({ children }: { children: ReactNode }) {
 
     const updateBill = async (id: string, updates: Partial<Bill>) => {
         const originalBill = bills.find(b => b.id === id);
-        if (!originalBill) return;
+        if (!originalBill) throw new BillNotFoundError();
 
         // Optimistic UI
         setBillsState(prev => prev.map(b => b.id === id ? { ...b, ...updates } : b));
@@ -307,28 +335,37 @@ export function BillProvider({ children }: { children: ReactNode }) {
                 delete (dbUpdates as any).id;
                 delete dbUpdates.user_id;
 
-                const { error } = await supabase
+                const { data, error } = await supabase
                     .from('bills')
                     .update(dbUpdates)
-                    .eq('id', id);
+                    .eq('id', id)
+                    .select('id');
 
                 if (error) throw error;
+                // Supabase reports no error when zero rows match (bill deleted elsewhere).
+                if (!data || data.length === 0) throw new BillNotFoundError();
             } else {
                 const updatedBills = bills.map(b => b.id === id ? { ...b, ...updates } : b);
                 await saveBillsToStorage(updatedBills);
             }
         } catch (err) {
+            if (err instanceof BillNotFoundError) {
+                setBillsState(prev => prev.filter(b => b.id !== id));
+                throw err;
+            }
             console.error('Error updating bill:', err);
             // Rollback
             setBillsState(prev => prev.map(b => b.id === id ? originalBill : b));
             setError('Failed to update bill.');
+            throw err;
         }
     };
 
-    const deleteBill = async (id: string) => {
-        const billToDelete = bills.find(b => b.id === id);
+    const deleteBill = async (id: string, { keepHistory }: DeleteBillOptions) => {
+        const index = bills.findIndex(b => b.id === id);
+        const billToDelete = index >= 0 ? bills[index] : undefined;
 
-        // Optimistic UI — remove from local state if present
+        // Optimistic UI: remove from local state if present
         if (billToDelete) {
             setBillsState(prev => prev.filter(b => b.id !== id));
         }
@@ -336,28 +373,39 @@ export function BillProvider({ children }: { children: ReactNode }) {
         try {
             if (isSignedIn && user) {
                 await waitForInitialization();
-                const { error } = await supabase
-                    .from('bills')
-                    .delete()
-                    .eq('id', id);
+                const { error } = await supabase.rpc('delete_bill', {
+                    p_bill_id: id,
+                    p_keep_history: keepHistory,
+                });
 
-                if (error) throw error;
+                if (error) {
+                    if (error.code === 'P0002') {
+                        // Already deleted elsewhere: that is the outcome the user wanted.
+                        await refreshBills();
+                        setTransactionsVersion(v => v + 1);
+                        return;
+                    }
+                    throw error;
+                }
+                setTransactionsVersion(v => v + 1);
             } else if (billToDelete) {
-                const updatedBills = bills.filter((b: Bill) => b.id !== id);
-                await saveBillsToStorage(updatedBills);
+                await saveBillsToStorage(bills.filter((b: Bill) => b.id !== id));
             }
         } catch (err) {
             console.error('Error deleting bill:', err);
-            // Rollback if we removed it optimistically
+            // Roll back by reinserting at the original position
             if (billToDelete) {
-                setBillsState(prev => [...prev, billToDelete]);
+                setBillsState(prev => {
+                    if (prev.some(b => b.id === id)) return prev;
+                    const next = [...prev];
+                    next.splice(Math.min(index, next.length), 0, billToDelete);
+                    return next;
+                });
             }
             setError('Failed to delete bill.');
+            throw err;
         }
     };
-
-
-
 
     const toggleBillStatus = async (id: string, providedDueDate?: string) => {
         const bill = bills.find((b: Bill) => b.id === id);
@@ -406,21 +454,20 @@ export function BillProvider({ children }: { children: ReactNode }) {
         await updateBill(id, updates);
     };
 
-    // Deletes a payment record from the transactions table for the given bill
+    // Deletes a payment record from the transactions table for the given bill.
+    // Throws on failure; on success tells transaction screens to refetch.
     const deletePaymentRecord = async (billId: string, recordId: string) => {
-        try {
-            await waitForInitialization();
-            const { error } = await supabase
-                .from('transactions')
-                .delete()
-                .eq('id', recordId)
-                .eq('bill_id', billId);
-            if (error) throw error;
-            // Optionally, refresh bills or transactions if needed
-            await refreshBills();
-        } catch (err) {
-            console.error('Error deleting payment record:', err);
+        await waitForInitialization();
+        const { error } = await supabase
+            .from('transactions')
+            .delete()
+            .eq('id', recordId)
+            .eq('bill_id', billId);
+        if (error) {
+            console.error('Error deleting payment record:', error);
+            throw error;
         }
+        setTransactionsVersion(v => v + 1);
     };
 
     const toggleClearStatus = async (id: string, providedDueDate?: string) => {
@@ -515,6 +562,8 @@ export function BillProvider({ children }: { children: ReactNode }) {
         <BillContext.Provider value={{
             bills,
             loading,
+            hasLoaded,
+            transactionsVersion,
             error,
             addBill,
             updateBill,
@@ -525,6 +574,7 @@ export function BillProvider({ children }: { children: ReactNode }) {
             setBills,
             refreshBills,
             deletePaymentRecord,
+            recordTransaction,
         }}>
             {children}
         </BillContext.Provider>
