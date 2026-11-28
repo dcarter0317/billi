@@ -173,17 +173,19 @@ export default function HistoryScreen() {
                                         <Text variant="titleMedium" style={{ opacity: 0.7, textDecorationLine: 'line-through' }}>
                                             {currencySymbol}{formatAmount(item.amount)}
                                         </Text>
-                                        {item.bill_id && (
+                                        {/* Payment records link to their bill with bill_id; rows built from a paid bill are the bill itself */}
+                                        {(('transaction_date' in item) ? item.bill_id : item.id) && (
                                             <IconButton
                                                 icon="delete-outline"
                                                 size={20}
                                                 iconColor={theme.colors.error}
                                                 accessibilityLabel={`Delete ${item.title}`}
                                                 onPress={() => {
-                                                    const bill = bills.find(b => b.id === item.bill_id);
+                                                    const linkedBillId: string = ('transaction_date' in item) ? item.bill_id : item.id;
+                                                    const bill = bills.find(b => b.id === linkedBillId);
                                                     deleteFlow.requestDelete(bill
                                                         ? targetFromBill(bill)
-                                                        : { billId: item.bill_id, title: item.title, amount: item.amount });
+                                                        : { billId: linkedBillId, title: item.title, amount: item.amount });
                                                 }}
                                             />
                                         )}

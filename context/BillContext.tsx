@@ -44,6 +44,11 @@ export interface DeleteBillOptions {
     keepHistory: boolean;
 }
 
+export interface RecordTransactionOptions {
+    /** true: if a payment record already exists for today, leave it untouched (used by bill edits). */
+    preserveExisting?: boolean;
+}
+
 interface BillContextType {
     bills: Bill[];
     loading: boolean;
@@ -62,7 +67,7 @@ interface BillContextType {
     refreshBills: () => Promise<void>;
     deletePaymentRecord: (billId: string, recordId: string) => Promise<void>;
     /** Writes a History row for a PAID or CLEARED action. Throws on failure. */
-    recordTransaction: (bill: Bill, type: 'PAID' | 'CLEARED') => Promise<void>;
+    recordTransaction: (bill: Bill, type: 'PAID' | 'CLEARED', options?: RecordTransactionOptions) => Promise<void>;
 }
 
 const BillContext = createContext<BillContextType | undefined>(undefined);
@@ -212,7 +217,7 @@ export function BillProvider({ children }: { children: ReactNode }) {
         }
     };
 
-    const recordTransaction = async (bill: Bill, type: 'PAID' | 'CLEARED') => {
+    const recordTransaction = async (bill: Bill, type: 'PAID' | 'CLEARED', options: RecordTransactionOptions = {}) => {
         if (!isSignedIn || !user) return;
 
         try {
@@ -230,6 +235,9 @@ export function BillProvider({ children }: { children: ReactNode }) {
             const existing = existingRows?.[0] ?? null;
 
             if (fetchError) throw fetchError;
+
+            // An edit must not rewrite a payment record that already exists
+            if (existing && options.preserveExisting) return;
 
             if (existing) {
                 await waitForInitialization();
@@ -266,6 +274,8 @@ export function BillProvider({ children }: { children: ReactNode }) {
     };
 
     useEffect(() => {
+        // A different account (or sign out) means the bills in memory are not known to be current
+        setHasLoaded(false);
         refreshBills();
     }, [isLoaded, isSignedIn, user?.id]);
 

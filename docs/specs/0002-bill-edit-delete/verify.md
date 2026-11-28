@@ -1,7 +1,7 @@
 # Verify: Bill editing and deletion · spec 0002 · updated 2026-11-23
 _Steps derived from spec 0002 acceptance criteria. `/check verify` runs these; `/test` locks the durable ones._
 
-Before you start: run the `delete_bill` SQL from [index.md](./index.md) (Feature design) in the Supabase SQL editor, and confirm `transactions.bill_id` allows empty. Delete steps cannot pass without it.
+Before you start: confirm production already has the `delete_bill` function and that `transactions.bill_id` allows empty (query `pg_proc` and `information_schema.columns`). Delete steps cannot pass without it. Do not paste the function into the Supabase SQL editor to "make sure": that replaces the live definition outside the migration history. If it is missing, add it as a migration (see [supabase/README.md](../../../supabase/README.md)) and try it on the local database first.
 
 ## UI / manual
 - [x] Bills tab → tap delete on a bill with 3 payment records → dialog names the bill, shows the amount and "3 payment records are linked to it", offers Delete bill and history, Delete bill, keep history, Cancel → AC-1
@@ -29,8 +29,8 @@ Before you start: run the `delete_bill` SQL from [index.md](./index.md) (Feature
 
 ## Commands
 - [x] `npx tsc --noEmit` → no errors → all
-- [x] In the Supabase SQL editor, call `select public.delete_bill('<another user's bill id>', true);` → raises "bill not found" (P0002) and nothing changes → AC-3
-- [x] Make the function fail midway on a test bill (for example, temporarily raise an exception after the history step) → no history rows change → AC-3
+- [~] Cross user check, on the **local** database after `npm run db:reset` (never on production). The SQL editor runs as `postgres`, which skips row level security, so a plain call would really delete the other user's bill. Act as a user instead: `begin; set local role authenticated; select set_config('request.jwt.claims', '{"sub":"user_seed_a","role":"authenticated"}', true); select public.delete_bill('<a bill id owned by user_seed_b>', true); rollback;` → raises "bill not found" (P0002) and nothing changes → AC-3 (it is not recorded which role the earlier pass ran as, so redo it locally once the seed data and baseline migration exist)
+- [x] Make the function fail midway on a **local or throwaway** database (for example, temporarily raise an exception after the history step), then restore it by replaying the migration (`npm run db:reset`) → no history rows change → AC-3. Never leave the broken definition in place: bill deletes would keep failing
 
 ## Value sourcing coverage
 - [x] Dialog title and amount come from the bill in context; from History with the bill missing from context they come from the transaction → Value sourcing: Delete dialog

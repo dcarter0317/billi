@@ -11,7 +11,7 @@ Every database change (tables, columns, row level security policies, functions, 
 | `README.md` | Setup, the seven `db:*` scripts, daily flow, how to test row level security as a seed user |
 | `config.toml` | Local stack settings (Postgres 17) |
 | `migrations/` | The migration files, replayed in order (empty until the baseline from production is pulled) |
-| `seed.sql` | Local seed users (`user_seed_a`, `user_seed_b`) with bills and transactions |
+| `seed.sql` | Local seed data; empty until the baseline migration lands (plan: users `user_seed_a` and `user_seed_b` with bills and transactions) |
 | `drift-allowlist.txt` | Diff lines the drift check ignores |
 | `../scripts/db-drift.mjs` | Diffs production against the migrations; fails if anything is left |
 

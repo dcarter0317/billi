@@ -225,6 +225,10 @@ export function useBillForm() {
         return () => clearTimeout(timer);
     }, [isEdit, editingBill, baseline, snapshot]);
 
+    // Until the baseline is captured the form is locked (a split second), so an edit made in
+    // that window can never become the "unchanged" baseline and slip past the discard prompt
+    const settling = isEdit && !!editingBill && baseline === null;
+
     const isDirty = isEdit && baseline !== null && snapshot !== baseline;
     const guardLeaving = isDirty && !saved && !allowLeave;
 
@@ -298,8 +302,11 @@ export function useBillForm() {
                 if (before) {
                     const merged = { ...before, ...payload };
                     try {
-                        if (payload.isPaid && !before.isPaid) await recordTransaction(merged, 'PAID');
-                        if (payload.isCleared && !before.isCleared) await recordTransaction(merged, 'CLEARED');
+                        // Edits never change an existing History row, so a record already made today stays as it is.
+                        // Newly paid and cleared in one save is one record, marked cleared.
+                        const keep = { preserveExisting: true };
+                        if (payload.isCleared && !before.isCleared) await recordTransaction(merged, 'CLEARED', keep);
+                        else if (payload.isPaid && !before.isPaid) await recordTransaction(merged, 'PAID', keep);
                     } catch (historyError) {
                         console.error('Bill saved but history record failed:', historyError);
                         historyFailed = true;
@@ -379,8 +386,8 @@ export function useBillForm() {
         scrollViewRef,
         saving,
         saved,
-        /** Saving or deleting: controls should be disabled. */
-        busy: saving || saved || allowLeave || deleteFlow.deleting,
+        /** Saving, deleting or still loading the bill into the form: controls should be disabled. */
+        busy: saving || saved || allowLeave || deleteFlow.deleting || settling,
         deleteFlow,
         canDelete: isEdit && !!editingBill,
         requestDelete: () => { if (editingBill) deleteFlow.requestDelete(targetFromBill(editingBill)); },

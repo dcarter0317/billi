@@ -61,7 +61,7 @@ rollback;
 
 ## Seed data
 
-`seed.sql` creates two fake users, `user_seed_a` and `user_seed_b`, each with one profile, three bills (one an installment bill), and two payment records. It runs on `db:reset` only. It must never contain real user data, and it never runs against production: `db push` skips seed by default, and you should never pass `--include-seed`.
+`seed.sql` is empty for now: it can only be written once the production baseline migration defines the tables. The plan is two fake users, `user_seed_a` and `user_seed_b`, each with one profile, three bills (one an installment bill), and two payment records, which the row level security check above relies on. Seed data runs on `db:reset` only. It must never contain real user data, and it never runs against production: `db push` skips seed by default, and you should never pass `--include-seed`.
 
 ## Emergency fix rule
 

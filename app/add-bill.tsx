@@ -50,7 +50,7 @@ export default function AddBillScreen() {
                     </Text>
 
                     <Card style={styles.formCard}>
-                        <Card.Content>
+                        <Card.Content pointerEvents={form.busy ? 'none' : 'auto'}>
                             <CountedInput
                                 label="Payee"
                                 value={form.title}
@@ -135,6 +135,7 @@ export default function AddBillScreen() {
                                 <Text variant="bodyLarge">Is Paid</Text>
                                 <Switch
                                     value={form.isPaid}
+                                    disabled={form.busy}
                                     onValueChange={form.setIsPaid}
                                     trackColor={{ false: '#767577', true: theme.colors.primary }}
                                     thumbColor={Platform.OS === 'ios' ? undefined : '#f4f3f4'}
@@ -144,6 +145,7 @@ export default function AddBillScreen() {
                             <View style={styles.checkboxRow}>
                                 <Checkbox.Android
                                     status={form.isCleared ? 'checked' : 'unchecked'}
+                                    disabled={form.busy}
                                     onPress={() => form.setIsCleared(!form.isCleared)}
                                     color={theme.colors.primary}
                                 />
