@@ -15,7 +15,7 @@
 | —     | Core UI framework & theming         | Foundation    | existing    |
 | —     | Design system (React Native Paper)  | Foundation    | existing    |
 | 1     | Enhanced bill creation & validation | Slice 1       | in-progress |
-| 2     | Edit and delete bills               | Slice 1       | in-progress |
+| 2     | Edit and delete bills               | Slice 1       | done        |
 | 3     | Bill status management              | Slice 1       | in-progress |
 | 4     | Pay period recurrence clarity       | Slice 1       | planned     |
 | 5     | Bill reminders & notifications      | Slice 2       | in-progress |
@@ -51,8 +51,8 @@ Already built and stable. Auth via Clerk, database via Supabase, Expo + React Na
   - [x] Delete everywhere and dialog detail (payment count, installments line, accessibility, History, edit screen button) — AC-1, AC-2, AC-5, AC-10, AC-13
   - [x] Honest edit saves (updateBill throws, hasLoaded, real error messages, bill no longer exists) — AC-7, AC-8, AC-10, AC-11
   - [x] Unsaved changes guard on the edit screen — AC-9
-  - [ ] Payment record delete, reminders check, accessibility pass — AC-6, AC-12, AC-13
-- [ ] Verify it: `/check verify` edit and delete flows
+  - [x] Payment record delete, reminders check, accessibility pass — AC-6, AC-12, AC-13 (closed with follow ups: AC-12 moved to feature 11; a real reminder firing, the failed delete reminder case and spoken screen reader output are "device pass pending"; two SQL checks wait for the spec 0004 baseline)
+- [x] Verify it: `/check verify` edit and delete flows (see docs/specs/0002-bill-edit-delete/verify.md; open items listed above)
 - [x] Design: `/architect` Bill status management [0003](../specs/0003-bill-status-management.md)
 - [ ] Build it: `/develop` Bill status management
   - [ ] Status helper, card pill, filter options (derived states, legacy flags, Overdue filter) — AC-1, AC-2, AC-3, AC-4
