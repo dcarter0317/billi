@@ -1,7 +1,8 @@
-import { useState, useMemo } from 'react';
+import { useState, useMemo, useEffect } from 'react';
+import { useLocalSearchParams } from 'expo-router';
 import { usePreferences } from '../context/UserPreferencesContext';
 import { getPayPeriodInterval } from '../utils/date';
-import { FilterPeriod, BillStatusFilter } from '../types';
+import { FilterPeriod, BillStatusFilter, parseBillStatusFilter } from '../types';
 
 /**
  * Shared filter state used by Home, Bills, and History screens.
@@ -17,7 +18,13 @@ export function useBillFilters(defaultPeriod: FilterPeriod = 'all') {
     const [selectedCategory, setSelectedCategory] = useState<string>('All');
     const [showCategoryMenu, setShowCategoryMenu] = useState(false);
     const [searchQuery, setSearchQuery] = useState('');
-    const [statusFilter, setStatusFilter] = useState<BillStatusFilter>('all');
+    // The Home overdue row opens the Bills tab with `status=overdue`; `at` changes on every tap so a
+    // repeat tap applies the filter again. An unknown value falls back to All.
+    const params = useLocalSearchParams<{ status?: string; at?: string }>();
+    const [statusFilter, setStatusFilter] = useState<BillStatusFilter>(() => parseBillStatusFilter(params.status));
+    useEffect(() => {
+        if (params.status !== undefined) setStatusFilter(parseBillStatusFilter(params.status));
+    }, [params.status, params.at]);
 
     const intervals = useMemo(() => ({
         last: getPayPeriodInterval(preferences.payPeriodStart, preferences.payPeriodOccurrence, -1, preferences.payPeriodSemiMonthlyDays),

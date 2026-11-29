@@ -1,14 +1,15 @@
 import React, { useState, useMemo } from 'react';
 import { View, ScrollView, StyleSheet, TouchableOpacity } from 'react-native';
 import { ChevronRight } from 'lucide-react-native';
-import { Text, Card, useTheme, Button, Avatar, IconButton } from 'react-native-paper';
+import { Text, Card, useTheme, Button, Avatar, IconButton, Icon } from 'react-native-paper';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
 import { useUser } from '../../context/UserContext';
 import { useBills, Bill } from '../../context/BillContext';
 import { MONTHS, parseDate, formatDate, getBillOccurrencesInInterval } from '../../utils/date';
 import { supabase } from '../../services/supabase';
-import { getCurrencySymbol } from '../../utils/currency';
+import { getCurrencySymbol, formatAmount } from '../../utils/currency';
+import { getBillStatus } from '../../utils/billStatus';
 import { useFocusEffect } from '@react-navigation/native';
 import BillCard from '../../components/BillCard';
 import FilterBar from '../../components/FilterBar';
@@ -149,6 +150,20 @@ export default function HomeScreen() {
 
     const isFiltered = searchQuery.length > 0 || selectedCategory !== 'All';
 
+    // Every unpaid bill due before today, whatever the period filter, search or category shows
+    const overdue = useMemo(() => {
+        let count = 0;
+        let total = 0;
+        bills.forEach((bill: Bill) => {
+            if (getBillStatus(bill, preferences.upcomingReminderDays) !== 'overdue') return;
+            count += 1;
+            total += parseFloat(bill.amount) || 0;
+        });
+        return { count, total };
+    }, [bills, preferences.upcomingReminderDays]);
+    const overdueAmount = `${currencySymbol}${formatAmount(overdue.total.toFixed(2))}`;
+    const overdueSummary = `${overdue.count} overdue ${overdue.count === 1 ? 'bill' : 'bills'}, ${overdueAmount}`;
+
     return (
         <SafeAreaView style={[sharedStyles.container, { backgroundColor: theme.colors.background }]}>
             <ScrollView contentContainerStyle={styles.content}>
@@ -171,6 +186,32 @@ export default function HomeScreen() {
                         </TouchableOpacity>
                     </View>
                 </View>
+
+                {/* Overdue summary: opens the Bills tab filtered to Overdue */}
+                {overdue.count > 0 && (
+                    <TouchableOpacity
+                        accessibilityRole="button"
+                        accessibilityLabel={overdueSummary}
+                        accessibilityHint="Opens your bills filtered to overdue"
+                        activeOpacity={0.8}
+                        onPress={() => router.push({ pathname: '/bills', params: { status: 'overdue', at: String(Date.now()) } })}
+                    >
+                        <Card style={[styles.overdueCard, { backgroundColor: theme.colors.errorContainer }]}>
+                            <Card.Content style={styles.overdueContent}>
+                                <Icon source="alert-circle" size={24} color={theme.colors.onErrorContainer} />
+                                <View style={{ flex: 1 }}>
+                                    <Text variant="titleMedium" style={{ fontWeight: 'bold', color: theme.colors.onErrorContainer }}>
+                                        {overdue.count} overdue {overdue.count === 1 ? 'bill' : 'bills'}
+                                    </Text>
+                                    <Text variant="bodySmall" style={{ color: theme.colors.onErrorContainer }}>
+                                        {overdueAmount} to pay
+                                    </Text>
+                                </View>
+                                <ChevronRight size={20} color={theme.colors.onErrorContainer} />
+                            </Card.Content>
+                        </Card>
+                    </TouchableOpacity>
+                )}
 
                 {/* Complete Profile Warning */}
                 {user && user.name === 'User' && (
@@ -285,6 +326,16 @@ const styles = StyleSheet.create({
         marginBottom: 24,
         borderRadius: 24,
         marginTop: 12,
+    },
+    overdueCard: {
+        marginBottom: 12,
+        borderRadius: 16,
+        elevation: 0,
+    },
+    overdueContent: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: 12,
     },
     profileWarningCard: {
         marginBottom: 12,

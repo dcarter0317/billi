@@ -53,12 +53,12 @@ Already built and stable. Auth via Clerk, database via Supabase, Expo + React Na
   - [x] Unsaved changes guard on the edit screen — AC-9
   - [x] Payment record delete, reminders check, accessibility pass — AC-6, AC-12, AC-13 (closed with follow ups: AC-12 moved to feature 11; a real reminder firing, the failed delete reminder case and spoken screen reader output are "device pass pending"; two SQL checks wait for the spec 0004 baseline)
 - [x] Verify it: `/check verify` edit and delete flows (see docs/specs/0002-bill-edit-delete/verify.md; open items listed above)
-- [x] Design: `/architect` Bill status management [0003](../specs/0003-bill-status-management.md)
-- [ ] Build it: `/develop` Bill status management
-  - [ ] Status helper, card pill, filter options (derived states, legacy flags, Overdue filter) — AC-1, AC-2, AC-3, AC-4
-  - [ ] Cleared implies Paid, locked Paid switch, add bill form rule — AC-5, AC-11
-  - [ ] Honest pay and undo (record errors, remove today's record, compensation) — AC-6, AC-7, AC-8
-  - [ ] Home overdue summary row, deep link, accessibility pass, reset unchanged — AC-9, AC-10, AC-11, AC-12
+- [x] Design: `/architect` Bill status management [0003](../specs/0003-bill-status-management/index.md)
+- [x] Build it: `/develop` Bill status management · code in `utils/billStatus.ts`, `components/BillStatusPill.tsx`, `context/BillContext.tsx`, `app/(tabs)/bills.tsx`, `app/(tabs)/index.tsx`
+  - [x] Status helper, card pill, filter options (derived states, legacy flags, Overdue filter) — AC-1, AC-2, AC-3, AC-4
+  - [x] Cleared implies Paid, locked Paid switch, add bill form rule — AC-5, AC-11
+  - [x] Honest pay and undo (record errors, remove today's record, compensation) — AC-6, AC-7, AC-8
+  - [x] Home overdue summary row, deep link, accessibility pass, reset unchanged — AC-9, AC-10, AC-11, AC-12
 - [ ] Verify it: `/check verify` status tracking is reliable
 - [ ] `/architect` Pay period recurrence UI (simplify 8-occurrence type picker, add guidance)
 - [ ] `/develop` Pay period recurrence clarity

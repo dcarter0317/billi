@@ -2,7 +2,7 @@ import { useState, useEffect, useCallback, useRef } from 'react';
 import { ScrollView, Platform } from 'react-native';
 import { useRouter, useLocalSearchParams, useNavigation } from 'expo-router';
 import { usePreventRemove } from '@react-navigation/native';
-import { useBills, Bill, BillNotFoundError } from '../context/BillContext';
+import { useBills, Bill, BillNotFoundError, PAID_LOCKED_MESSAGE, RecordedTransaction } from '../context/BillContext';
 import { useDeleteBill, targetFromBill } from './useDeleteBill';
 import { parseDate } from '../utils/date';
 import { CATEGORIES } from '../constants/categories';
@@ -24,7 +24,6 @@ import {
 type ValidatedField = 'title' | 'amount' | 'category' | 'notes';
 
 export const SAVE_FAILED_MESSAGE = "Couldn't save your changes. Check your connection and try again.";
-export const HISTORY_FAILED_MESSAGE = "Bill saved, but the payment couldn't be added to History.";
 export const NOT_FOUND_MESSAGE = 'This bill no longer exists';
 
 /** State, validation and saving for the add and edit bill screen. */
@@ -32,7 +31,7 @@ export function useBillForm() {
     const router = useRouter();
     const params = useLocalSearchParams();
     const navigation = useNavigation();
-    const { addBill, updateBill, recordTransaction, bills, hasLoaded } = useBills();
+    const { addBill, updateBill, recordTransaction, revertRecord, bills, hasLoaded } = useBills();
 
     const id = Array.isArray(params.id) ? params.id[0] : params.id;
     const isEdit = params.isEdit === 'true' && !!id;
@@ -197,6 +196,19 @@ export function useBillForm() {
     const showSnackbar = (message: string, type: 'success' | 'error') => setSnackbar({ visible: true, message, type });
     const dismissSnackbar = () => setSnackbar(prev => ({ ...prev, visible: false }));
 
+    // Cleared implies Paid: checking Cleared turns Paid on, and Paid cannot be turned off while Cleared is on
+    const changeIsPaid = (value: boolean) => {
+        if (!value && isCleared) {
+            showSnackbar(PAID_LOCKED_MESSAGE, 'error');
+            return;
+        }
+        setIsPaid(value);
+    };
+    const changeIsCleared = (value: boolean) => {
+        setIsCleared(value);
+        if (value) setIsPaid(true);
+    };
+
     const finalCategory = category === 'Custom' ? customCategory : category;
 
     // A new installment bill is first due on its start date. Editing keeps the current due date,
@@ -204,7 +216,7 @@ export function useBillForm() {
     const dueDate = occurrence === 'Installments' && !isEdit ? installmentStartDate : date;
 
     const values: BillFormValues = {
-        title, amount, date: dueDate, category: finalCategory, isPaid, isCleared, occurrence, dueDays, notes,
+        title, amount, date: dueDate, category: finalCategory, isPaid: isPaid || isCleared, isCleared, occurrence, dueDays, notes,
         totalInstallments, paidInstallments, installmentTotalAmount, installmentStartDate,
         installmentEndDate, installmentRecurrence,
     };
@@ -295,28 +307,29 @@ export function useBillForm() {
         try {
             const payload = buildBillPayload(values, isEdit);
             if (isEdit && id) {
+                // Marking paid or cleared here must leave a History row, like the list controls do (AC-13).
+                // Record first: if it cannot be written the save stops before the bill changes. If the bill
+                // update then fails (or the bill was deleted elsewhere), the record just made is put back.
                 const before = editingBill;
-                // Update first: it detects a deleted bill and rolls back on failure, so a failed
-                // save can never leave a payment record behind.
-                await updateBill(id, payload);
-                setSaved(true);
-                // Marking paid or cleared here must leave a History row, like the list controls do.
-                let historyFailed = false;
+                let record: RecordedTransaction | null = null;
                 if (before) {
                     const merged = { ...before, ...payload };
-                    try {
-                        // Edits never change an existing History row, so a record already made today stays as it is.
-                        // Newly paid and cleared in one save is one record, marked cleared.
-                        const keep = { preserveExisting: true };
-                        if (payload.isCleared && !before.isCleared) await recordTransaction(merged, 'CLEARED', keep);
-                        else if (payload.isPaid && !before.isPaid) await recordTransaction(merged, 'PAID', keep);
-                    } catch (historyError) {
-                        console.error('Bill saved but history record failed:', historyError);
-                        historyFailed = true;
-                    }
+                    // Edits never change an existing History row, so a record already made today stays as it is.
+                    // Newly paid and cleared in one save is one record, marked cleared.
+                    const keep = { preserveExisting: true };
+                    // A legacy Cleared bill with Paid off already counts as settled, so it is not newly paid
+                    const wasSettled = before.isPaid || before.isCleared;
+                    if (payload.isCleared && !before.isCleared) record = await recordTransaction(merged, 'CLEARED', keep);
+                    else if (payload.isPaid && !wasSettled) record = await recordTransaction(merged, 'PAID', keep);
                 }
-                if (historyFailed) showSnackbar(HISTORY_FAILED_MESSAGE, 'error');
-                else showSnackbar('Bill updated', 'success');
+                try {
+                    await updateBill(id, payload);
+                } catch (updateError) {
+                    await revertRecord(record);
+                    throw updateError;
+                }
+                setSaved(true);
+                showSnackbar('Bill updated', 'success');
             } else {
                 await addBill(payload);
                 setSaved(true);
@@ -412,8 +425,8 @@ export function useBillForm() {
         occurrence, changeOccurrence,
         dueDays, setDueDays,
         date,
-        isPaid, setIsPaid,
-        isCleared, setIsCleared,
+        isPaid, setIsPaid, changeIsPaid,
+        isCleared, setIsCleared, changeIsCleared,
         totalInstallments, setTotalInstallments,
         paidInstallments, setPaidInstallments,
         installmentTotalAmount, setInstallmentTotalAmount,
