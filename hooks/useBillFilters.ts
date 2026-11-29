@@ -23,7 +23,13 @@ export function useBillFilters(defaultPeriod: FilterPeriod = 'all') {
     const params = useLocalSearchParams<{ status?: string; at?: string }>();
     const [statusFilter, setStatusFilter] = useState<BillStatusFilter>(() => parseBillStatusFilter(params.status));
     useEffect(() => {
-        if (params.status !== undefined) setStatusFilter(parseBillStatusFilter(params.status));
+        if (params.status === undefined) return;
+        setStatusFilter(parseBillStatusFilter(params.status));
+        // The link counts every overdue bill, so clear what could hide them. Later manual changes stay.
+        setFilterPeriod('all');
+        setSelectedMonth(-1);
+        setSelectedCategory('All');
+        setSearchQuery('');
     }, [params.status, params.at]);
 
     const intervals = useMemo(() => ({

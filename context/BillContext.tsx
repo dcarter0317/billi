@@ -502,6 +502,15 @@ export function BillProvider({ children }: { children: ReactNode }) {
         clearedDate: bill.clearedDate ?? '',
     });
 
+    // The bill as it is after a projected occurrence was advanced to: that date, unpaid and uncleared
+    const realizedOccurrence = (bill: Bill, nextDate: Date): Bill => ({
+        ...bill,
+        dueDate: formatDate(nextDate),
+        isPaid: false,
+        isCleared: false,
+        clearedDate: undefined,
+    });
+
     const restoreOccurrence = async (id: string, previous: ReturnType<typeof snapshotOccurrence>) => {
         try {
             await updateBill(id, previous);
@@ -513,8 +522,10 @@ export function BillProvider({ children }: { children: ReactNode }) {
     // Turns Paid on or off, keeping the bill and its payment record in agreement (spec 0003).
     // Pay: save the record, then update the bill; if the bill update fails the record is put back.
     // Undo: update the bill, then remove today's PAID record; if that fails the bill goes back to Paid.
-    const toggleBillStatus = async (id: string, providedDueDate?: string) => {
-        const bill = bills.find((b: Bill) => b.id === id);
+    // `realized` is the bill as it stands after a projected occurrence was advanced to (the state closure
+    // still holds the old bill, so the follow up call must be handed the new one).
+    const toggleBillStatus = async (id: string, providedDueDate?: string, realized?: Bill) => {
+        const bill = realized ?? bills.find((b: Bill) => b.id === id);
         if (!bill) return;
 
         const isVirtual = providedDueDate && providedDueDate !== bill.dueDate;
@@ -531,7 +542,7 @@ export function BillProvider({ children }: { children: ReactNode }) {
             });
             try {
                 // Recursively call for the newly advanced bill
-                return await toggleBillStatus(id);
+                return await toggleBillStatus(id, undefined, realizedOccurrence(bill, nextDate));
             } catch (err) {
                 await restoreOccurrence(id, previous);
                 throw err;
@@ -605,8 +616,8 @@ export function BillProvider({ children }: { children: ReactNode }) {
     };
 
     // Turns Cleared on or off. Cleared implies Paid: checking it on an unpaid bill runs the Paid steps first.
-    const toggleClearStatus = async (id: string, providedDueDate?: string) => {
-        const bill = bills.find((b: Bill) => b.id === id);
+    const toggleClearStatus = async (id: string, providedDueDate?: string, realized?: Bill) => {
+        const bill = realized ?? bills.find((b: Bill) => b.id === id);
         if (!bill) return;
 
         const isVirtual = providedDueDate && providedDueDate !== bill.dueDate;
@@ -621,7 +632,7 @@ export function BillProvider({ children }: { children: ReactNode }) {
                 clearedDate: undefined
             });
             try {
-                return await toggleClearStatus(id);
+                return await toggleClearStatus(id, undefined, realizedOccurrence(bill, nextDate));
             } catch (err) {
                 await restoreOccurrence(id, previous);
                 throw err;

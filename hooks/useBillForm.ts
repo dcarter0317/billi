@@ -23,6 +23,7 @@ import {
 
 type ValidatedField = 'title' | 'amount' | 'category' | 'notes';
 
+export const EDIT_PAID_LOCKED_MESSAGE = 'To turn Paid off, use the Paid switch on the Bills list, so its payment record is handled too.';
 export const SAVE_FAILED_MESSAGE = "Couldn't save your changes. Check your connection and try again.";
 export const NOT_FOUND_MESSAGE = 'This bill no longer exists';
 
@@ -116,7 +117,8 @@ export function useBillForm() {
             setCustomCategory('');
         }
 
-        setIsPaid(editingBill.isPaid || false);
+        // A legacy bill with Cleared on and Paid off counts as Paid (Cleared implies Paid)
+        setIsPaid(editingBill.isPaid || editingBill.isCleared || false);
         setIsCleared(editingBill.isCleared || false);
         setOccurrence(editingBill.occurrence || 'Every Month');
         setDueDays(editingBill.dueDays || []);
@@ -197,9 +199,15 @@ export function useBillForm() {
     const dismissSnackbar = () => setSnackbar(prev => ({ ...prev, visible: false }));
 
     // Cleared implies Paid: checking Cleared turns Paid on, and Paid cannot be turned off while Cleared is on
+    // Why Paid cannot be turned off here, if it cannot: Cleared is on, or the bill was already paid when
+    // the edit began (undoing a payment removes its record, which only the Bills list switch does)
+    const paidLockedReason: string | undefined = isCleared
+        ? PAID_LOCKED_MESSAGE
+        : (isEdit && (editingBill?.isPaid || editingBill?.isCleared) ? EDIT_PAID_LOCKED_MESSAGE : undefined);
+
     const changeIsPaid = (value: boolean) => {
-        if (!value && isCleared) {
-            showSnackbar(PAID_LOCKED_MESSAGE, 'error');
+        if (!value && paidLockedReason) {
+            showSnackbar(paidLockedReason, 'error');
             return;
         }
         setIsPaid(value);
@@ -425,7 +433,7 @@ export function useBillForm() {
         occurrence, changeOccurrence,
         dueDays, setDueDays,
         date,
-        isPaid, setIsPaid, changeIsPaid,
+        isPaid, setIsPaid, changeIsPaid, paidLockedReason,
         isCleared, setIsCleared, changeIsCleared,
         totalInstallments, setTotalInstallments,
         paidInstallments, setPaidInstallments,

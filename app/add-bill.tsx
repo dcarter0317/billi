@@ -140,7 +140,7 @@ export default function AddBillScreen() {
                                     disabled={form.busy}
                                     onValueChange={form.changeIsPaid}
                                     accessibilityLabel="Is Paid"
-                                    accessibilityHint={form.isCleared ? PAID_LOCKED_MESSAGE : undefined}
+                                    accessibilityHint={form.paidLockedReason}
                                     trackColor={{ false: '#767577', true: theme.colors.primary }}
                                     thumbColor={Platform.OS === 'ios' ? undefined : '#f4f3f4'}
                                 />

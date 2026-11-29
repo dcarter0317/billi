@@ -14,6 +14,7 @@ import { useFocusEffect } from '@react-navigation/native';
 import BillCard from '../../components/BillCard';
 import FilterBar from '../../components/FilterBar';
 import { useBillFilters } from '../../hooks/useBillFilters';
+import { useLocalDay } from '../../hooks/useLocalDay';
 import { Transaction } from '../../types';
 import { sharedStyles } from '../../constants/sharedStyles';
 
@@ -151,6 +152,7 @@ export default function HomeScreen() {
     const isFiltered = searchQuery.length > 0 || selectedCategory !== 'All';
 
     // Every unpaid bill due before today, whatever the period filter, search or category shows
+    const today = useLocalDay();
     const overdue = useMemo(() => {
         let count = 0;
         let total = 0;
@@ -160,7 +162,7 @@ export default function HomeScreen() {
             total += parseFloat(bill.amount) || 0;
         });
         return { count, total };
-    }, [bills, preferences.upcomingReminderDays]);
+    }, [bills, preferences.upcomingReminderDays, today]);
     const overdueAmount = `${currencySymbol}${formatAmount(overdue.total.toFixed(2))}`;
     const overdueSummary = `${overdue.count} overdue ${overdue.count === 1 ? 'bill' : 'bills'}, ${overdueAmount}`;
 

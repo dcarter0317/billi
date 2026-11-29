@@ -19,6 +19,7 @@ import { CATEGORY_ICONS } from '../../constants/categories';
 import { useIsFocused } from '@react-navigation/native';
 import FilterBar from '../../components/FilterBar';
 import { useBillFilters } from '../../hooks/useBillFilters';
+import { useLocalDay } from '../../hooks/useLocalDay';
 import { sharedStyles } from '../../constants/sharedStyles';
 import { useDeleteBill, targetFromBill } from '../../hooks/useDeleteBill';
 import { DeleteBillDialog } from '../../components/DeleteBillDialog';
@@ -34,13 +35,20 @@ export default function BillsScreen() {
 
     const deleteFlow = useDeleteBill();
     const [statusError, setStatusError] = useState<string | null>(null);
+    // One status change at a time: a second tap (Paid then Cleared) must not overlap the first one's rollback
+    const [statusBusy, setStatusBusy] = useState(false);
+    const today = useLocalDay();
 
     const runStatusToggle = async (action: () => Promise<void>) => {
+        if (statusBusy) return;
+        setStatusBusy(true);
         try {
             await action();
         } catch (err) {
             const detail = err instanceof Error ? err.message : (err as { message?: string })?.message ?? String(err);
             setStatusError(`Couldn't update this bill's status: ${detail}`);
+        } finally {
+            setStatusBusy(false);
         }
     };
 
@@ -119,7 +127,7 @@ export default function BillsScreen() {
         return result
             .filter(matchesStatus)
             .sort((a, b) => parseDate(a.dueDate).getTime() - parseDate(b.dueDate).getTime());
-    }, [bills, searchQuery, filterPeriod, selectedMonth, intervals, selectedCategory, statusFilter, preferences.upcomingReminderDays]);
+    }, [bills, searchQuery, filterPeriod, selectedMonth, intervals, selectedCategory, statusFilter, preferences.upcomingReminderDays, today]);
 
     const paidTotal = useMemo(() => {
         return filteredBills
@@ -227,6 +235,7 @@ export default function BillsScreen() {
                                     </Text>
                                     <Switch
                                         value={item.isPaid || item.isCleared}
+                                        disabled={statusBusy}
                                         onValueChange={() => {
                                             // Cleared implies Paid: the switch stays on and explains why
                                             if (item.isCleared) setStatusError(PAID_LOCKED_MESSAGE);
@@ -245,6 +254,7 @@ export default function BillsScreen() {
                                 <View style={styles.clearedRow}>
                                     <Checkbox.Android
                                         status={item.isCleared ? 'checked' : 'unchecked'}
+                                        disabled={statusBusy}
                                         onPress={() => runStatusToggle(() => toggleClearStatus(item.id, item.dueDate))}
                                         color={(theme.colors as any).success || theme.colors.primary}
                                     />
