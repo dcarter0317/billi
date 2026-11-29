@@ -32,6 +32,14 @@ Use bills named "ZZ-TEST …" in your real account and delete them afterwards. A
 - [ ] Screen reader (VoiceOver or TalkBack): each card announces "Status: Overdue" and the like, the locked Paid switch reads its hint, and the Home row reads as a button with count and amount → AC-11 (web accessibility names confirmed: "Status: …", "Paid, <bill>", row label "3 overdue bills, $1100.01")
 - [ ] Reset All Statuses clears Paid and Cleared on every bill and leaves every History record → AC-12
 - [x] Edit form: turn Is Paid on for an unpaid bill and save → a PAID record appears in History; with the record write failing the save stops, the bill is not marked paid, and you stay on the form with an error → AC-13 (web 2026-11-29: first run FAILED because the bill was saved first; fixed by writing the record first and putting it back if the bill update fails. Re-run: record write failing → only GET and POST transactions sent, no bill update, form kept with the error; bill update failing → record inserted then deleted, form kept with the error; normal save → closed, bill Paid, one History record, total up by exactly $1.23)
+- [x] Edit an already paid bill, tap Is Paid off → it stays on and says to use the Paid switch on the Bills list; nothing saves → AC-7 (web 2026-11-29, Fox Pest Control, no save)
+- [ ] Edit a legacy Cleared and unpaid bill, uncheck Cleared → Paid stays on, and saving keeps the bill Paid → AC-3, AC-5
+- [x] On Bills, type a search that matches nothing, go Home and tap the overdue row → Bills opens with the search cleared, All Bills selected, and the three overdue bills listed → AC-10 (web 2026-11-29)
+- [ ] Leave Home open past local midnight, or send the app to the background overnight and return → the overdue count and the pills update to the new day → AC-2, AC-9
+- [ ] A recurring bill that is Cleared: pay its next projected occurrence (Next Pay Period filter) → it works, and the current Cleared occurrence stays untouched → AC-5, AC-6
+- [ ] Tap Paid then Cleared on the same bill quickly while the network is slow → the second control is disabled until the first finishes → AC-5, AC-6
+
+## Commands
 - [x] `npx tsc --noEmit` → no errors → all
 
 ## Value sourcing coverage
