@@ -1,7 +1,9 @@
 import { useState, useEffect, useCallback, useRef } from 'react';
-import { ScrollView } from 'react-native';
-import { useRouter, useLocalSearchParams } from 'expo-router';
-import { useBills, Bill } from '../context/BillContext';
+import { ScrollView, Platform } from 'react-native';
+import { useRouter, useLocalSearchParams, useNavigation } from 'expo-router';
+import { usePreventRemove } from '@react-navigation/native';
+import { useBills, Bill, BillNotFoundError } from '../context/BillContext';
+import { useDeleteBill, targetFromBill } from './useDeleteBill';
 import { parseDate } from '../utils/date';
 import { CATEGORIES } from '../constants/categories';
 import {
@@ -21,15 +23,27 @@ import {
 
 type ValidatedField = 'title' | 'amount' | 'category' | 'notes';
 
+export const SAVE_FAILED_MESSAGE = "Couldn't save your changes. Check your connection and try again.";
+export const HISTORY_FAILED_MESSAGE = "Bill saved, but the payment couldn't be added to History.";
+export const NOT_FOUND_MESSAGE = 'This bill no longer exists';
+
 /** State, validation and saving for the add and edit bill screen. */
 export function useBillForm() {
     const router = useRouter();
     const params = useLocalSearchParams();
-    const { addBill, updateBill, bills } = useBills();
+    const navigation = useNavigation();
+    const { addBill, updateBill, recordTransaction, bills, hasLoaded } = useBills();
 
     const id = Array.isArray(params.id) ? params.id[0] : params.id;
     const isEdit = params.isEdit === 'true' && !!id;
     const editingBill = isEdit ? bills.find(b => b.id === id) : undefined;
+
+    // Every way out of this screen goes through here. On a cold loaded or deep linked URL there
+    // may be nothing to go back to, so fall back to the bills list instead of doing nothing.
+    const leaveScreen = () => {
+        if (router.canGoBack()) router.back();
+        else router.replace('/(tabs)/bills');
+    };
 
     // Form fields
     const [title, setTitle] = useState('');
@@ -64,10 +78,33 @@ export function useBillForm() {
     const [recurrenceWarning, setRecurrenceWarning] = useState<{ oldType: string; newType: string } | null>(null);
     const scrollViewRef = useRef<ScrollView | null>(null);
     const backTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+    const notFoundHandled = useRef(false);
+    const filledFor = useRef<string | null>(null);
+    const submitting = useRef(false);
+
+    // Leaving: saved or closing on its own, so the unsaved changes guard must step aside
+    const [saved, setSaved] = useState(false);
+    const [allowLeave, setAllowLeave] = useState(false);
+    const [closeNow, setCloseNow] = useState(false);
+    // Unsaved changes: payload now vs the payload one settled render after the bill loaded
+    const [baseline, setBaseline] = useState<string | null>(null);
+    const [pendingLeave, setPendingLeave] = useState<{ dispatch: () => void } | null>(null);
+
+    const deleteFlow = useDeleteBill({
+        announceSuccess: false,
+        onDeleted: () => {
+            setAllowLeave(true);
+            setCloseNow(true);
+        },
+    });
 
     // Fill the form when the bill being edited is found
     useEffect(() => {
         if (!editingBill) return;
+        // Fill once per bill. A bill that vanishes and returns (failed delete rolled back)
+        // must not reset what the user typed.
+        if (filledFor.current === editingBill.id) return;
+        filledFor.current = editingBill.id;
         setTitle(editingBill.title || '');
         setAmount(editingBill.amount || '');
         setDate(editingBill.dueDate ? parseDate(editingBill.dueDate) : new Date());
@@ -172,22 +209,129 @@ export function useBillForm() {
         installmentEndDate, installmentRecurrence,
     };
 
+    const snapshot = (() => {
+        try {
+            return JSON.stringify(buildBillPayload(values, true));
+        } catch {
+            // An out of range amount cannot be formatted; any text still tells changes apart
+            return JSON.stringify(values);
+        }
+    })();
+
+    // Capture the baseline once the fill effects have settled (each change restarts the wait)
+    useEffect(() => {
+        if (!isEdit || !editingBill || baseline !== null) return;
+        const timer = setTimeout(() => setBaseline(snapshot), 50);
+        return () => clearTimeout(timer);
+    }, [isEdit, editingBill, baseline, snapshot]);
+
+    // Until the baseline is captured the form is locked (a split second), so an edit made in
+    // that window can never become the "unchanged" baseline and slip past the discard prompt
+    const settling = isEdit && !!editingBill && baseline === null;
+
+    // The bills are still loading, so the bill is not known yet: saving now would report it missing
+    const loadingBill = isEdit && !editingBill && !hasLoaded;
+
+    const isDirty = isEdit && baseline !== null && snapshot !== baseline;
+    const guardLeaving = isDirty && !saved && !allowLeave;
+
+    usePreventRemove(guardLeaving, ({ data }) => {
+        setPendingLeave({ dispatch: () => navigation.dispatch(data.action) });
+    });
+
+    // No swipe to dismiss on iOS while there are unsaved changes
+    useEffect(() => {
+        navigation.setOptions({ gestureEnabled: !guardLeaving });
+    }, [navigation, guardLeaving]);
+
+    // The route is shared by add and edit, so the header title depends on the mode
+    useEffect(() => {
+        navigation.setOptions({ title: isEdit ? 'Edit Bill' : 'Add New Bill' });
+    }, [navigation, isEdit]);
+
+    // Browser tab close or reload
+    useEffect(() => {
+        if (Platform.OS !== 'web' || !guardLeaving || typeof window === 'undefined') return;
+        const warn = (event: BeforeUnloadEvent) => {
+            event.preventDefault();
+            event.returnValue = '';
+        };
+        window.addEventListener('beforeunload', warn);
+        return () => window.removeEventListener('beforeunload', warn);
+    }, [guardLeaving]);
+
+    // Close after our own delete, once the guard has been switched off
+    useEffect(() => {
+        if (closeNow) leaveScreen();
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [closeNow]);
+
+    const keepEditing = () => setPendingLeave(null);
+    const discard = () => {
+        const leave = pendingLeave;
+        setPendingLeave(null);
+        leave?.dispatch();
+    };
+
+    const handleNotFound = () => {
+        if (notFoundHandled.current) return;
+        notFoundHandled.current = true;
+        setAllowLeave(true);
+        showSnackbar(NOT_FOUND_MESSAGE, 'error');
+        backTimer.current = setTimeout(leaveScreen, 1500);
+    };
+
+    // The bill is gone (deleted on another device, or a stale link). Only decided after the
+    // first load, and never while this screen's own delete is running.
+    useEffect(() => {
+        if (isEdit && hasLoaded && !editingBill && !deleteFlow.deleting) handleNotFound();
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [isEdit, hasLoaded, editingBill, deleteFlow.deleting]);
+
     const submit = async () => {
+        if (submitting.current || saving || saved || settling || loadingBill) return;
+        submitting.current = true;
         setSaving(true);
         try {
             const payload = buildBillPayload(values, isEdit);
             if (isEdit && id) {
+                const before = editingBill;
+                // Update first: it detects a deleted bill and rolls back on failure, so a failed
+                // save can never leave a payment record behind.
                 await updateBill(id, payload);
-                showSnackbar('Bill updated', 'success');
+                setSaved(true);
+                // Marking paid or cleared here must leave a History row, like the list controls do.
+                let historyFailed = false;
+                if (before) {
+                    const merged = { ...before, ...payload };
+                    try {
+                        // Edits never change an existing History row, so a record already made today stays as it is.
+                        // Newly paid and cleared in one save is one record, marked cleared.
+                        const keep = { preserveExisting: true };
+                        if (payload.isCleared && !before.isCleared) await recordTransaction(merged, 'CLEARED', keep);
+                        else if (payload.isPaid && !before.isPaid) await recordTransaction(merged, 'PAID', keep);
+                    } catch (historyError) {
+                        console.error('Bill saved but history record failed:', historyError);
+                        historyFailed = true;
+                    }
+                }
+                if (historyFailed) showSnackbar(HISTORY_FAILED_MESSAGE, 'error');
+                else showSnackbar('Bill updated', 'success');
             } else {
                 await addBill(payload);
+                setSaved(true);
                 showSnackbar('Bill added', 'success');
             }
-            backTimer.current = setTimeout(() => router.back(), 2000);
+            backTimer.current = setTimeout(leaveScreen, 2000);
         } catch (error) {
-            console.error('Failed to save bill:', error);
-            showSnackbar('Failed to save bill', 'error');
+            if (error instanceof BillNotFoundError) {
+                handleNotFound();
+            } else {
+                console.error('Failed to save bill:', error);
+                showSnackbar(isEdit ? SAVE_FAILED_MESSAGE : 'Failed to save bill', 'error');
+            }
         } finally {
+            submitting.current = false;
             setSaving(false);
         }
     };
@@ -244,6 +388,15 @@ export function useBillForm() {
         isEdit,
         scrollViewRef,
         saving,
+        saved,
+        /** Saving, deleting or still loading the bill into the form: controls should be disabled. */
+        busy: saving || saved || allowLeave || deleteFlow.deleting || settling || loadingBill,
+        deleteFlow,
+        canDelete: isEdit && !!editingBill,
+        requestDelete: () => { if (editingBill) deleteFlow.requestDelete(targetFromBill(editingBill)); },
+        discardPromptVisible: pendingLeave !== null,
+        keepEditing,
+        discard,
         snackbar,
         dismissSnackbar,
         recurrenceWarning,
@@ -271,6 +424,6 @@ export function useBillForm() {
         save,
         confirmRecurrenceChange,
         cancelRecurrenceChange,
-        goBack: () => router.back(),
+        goBack: leaveScreen,
     };
 }

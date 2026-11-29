@@ -1,6 +1,6 @@
-import React, { useMemo } from 'react';
+import React, { useMemo, useState } from 'react';
 import { View, StyleSheet, TouchableOpacity, Switch, KeyboardAvoidingView, Platform, Alert, ScrollView, Pressable } from 'react-native';
-import { Text, Card, useTheme, FAB, IconButton, Checkbox, Button, Portal, Avatar } from 'react-native-paper';
+import { Text, Card, useTheme, FAB, IconButton, Checkbox, Button, Portal, Avatar, Snackbar } from 'react-native-paper';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
 
@@ -18,29 +18,28 @@ import { useIsFocused } from '@react-navigation/native';
 import FilterBar from '../../components/FilterBar';
 import { useBillFilters } from '../../hooks/useBillFilters';
 import { sharedStyles } from '../../constants/sharedStyles';
+import { useDeleteBill, targetFromBill } from '../../hooks/useDeleteBill';
+import { DeleteBillDialog } from '../../components/DeleteBillDialog';
 
 export default function BillsScreen() {
     const theme = useTheme();
     const router = useRouter();
     const isFocused = useIsFocused();
-    const { bills, setBills, deleteBill: contextDeleteBill, toggleBillStatus, toggleClearStatus, resetAllStatuses } = useBills();
+    const { bills, setBills, toggleBillStatus, toggleClearStatus, resetAllStatuses } = useBills();
     const filters = useBillFilters('all');
     const { filterPeriod, selectedMonth, searchQuery, selectedCategory, statusFilter, intervals, preferences, setSelectedMonth } = filters;
     const currencySymbol = getCurrencySymbol(preferences.currency);
 
-    const deleteBill = (id: string) => {
-        Alert.alert(
-            "Delete Bill",
-            "Are you sure you want to remove this bill? This cannot be undone.",
-            [
-                { text: "Cancel", style: "cancel" },
-                {
-                    text: "Delete",
-                    style: "destructive",
-                    onPress: () => contextDeleteBill(id)
-                }
-            ]
-        );
+    const deleteFlow = useDeleteBill();
+    const [statusError, setStatusError] = useState<string | null>(null);
+
+    const runStatusToggle = async (action: () => Promise<void>) => {
+        try {
+            await action();
+        } catch (err) {
+            const detail = err instanceof Error ? err.message : (err as { message?: string })?.message ?? String(err);
+            setStatusError(`Couldn't update this bill's status: ${detail}`);
+        }
     };
 
     const handleReset = () => {
@@ -224,7 +223,8 @@ export default function BillsScreen() {
                                     icon="delete"
                                     size={20}
                                     iconColor={theme.colors.error}
-                                    onPress={() => deleteBill(item.id)}
+                                    onPress={() => deleteFlow.requestDelete(targetFromBill(item))}
+                                    accessibilityLabel={`Delete ${item.title}`}
                                     style={[
                                         styles.deleteButton,
                                         { borderColor: theme.colors.error }
@@ -244,7 +244,7 @@ export default function BillsScreen() {
                                     </Text>
                                     <Switch
                                         value={item.isPaid}
-                                        onValueChange={() => toggleBillStatus(item.id, item.dueDate)}
+                                        onValueChange={() => runStatusToggle(() => toggleBillStatus(item.id, item.dueDate))}
                                         trackColor={{
                                             false: getBillStatusColor(item, theme),
                                             true: (theme.colors as any).success || theme.colors.primary
@@ -256,7 +256,7 @@ export default function BillsScreen() {
                                 <View style={styles.clearedRow}>
                                     <Checkbox.Android
                                         status={item.isCleared ? 'checked' : 'unchecked'}
-                                        onPress={() => toggleClearStatus(item.id, item.dueDate)}
+                                        onPress={() => runStatusToggle(() => toggleClearStatus(item.id, item.dueDate))}
                                         color={(theme.colors as any).success || theme.colors.primary}
                                     />
                                     <Text variant="labelSmall" style={styles.clearedText}>
@@ -357,6 +357,12 @@ export default function BillsScreen() {
                     contentContainerStyle={styles.list}
                     keyboardShouldPersistTaps="handled"
                 />
+
+                <DeleteBillDialog flow={deleteFlow} />
+
+                <Snackbar visible={!!statusError} onDismiss={() => setStatusError(null)} duration={8000}>
+                    {statusError}
+                </Snackbar>
 
                 <Portal>
                     <FAB

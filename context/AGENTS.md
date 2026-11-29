@@ -26,13 +26,14 @@ This area manages the app's global state via React Context providers and handles
 
 - **User profile priority chain**: Supabase takes priority over Clerk for name/email/avatar; a gap in Supabase (new sign-up before first sync) falls back to Clerk values then email local part
 - **Pay period logic is spread**: UserPreferencesContext stores config, but interval calculations live in `utils/date.ts`; changes to recurrence rules require updates in both
-- **Bill deletion is silent**: no transaction is recorded when a bill is deleted; only paid/cleared actions create transactions
+- **Bill deletion goes through one database function**: `deleteBill(id, { keepHistory })` calls the `delete_bill` RPC (SECURITY INVOKER; a `P0002` "not found" counts as success). Keep history detaches payment records (bill_id becomes empty, saved title, amount and category stay); the other choice deletes them. The list updates first and rolls back to the same position on failure. No transaction is recorded for a delete; only paid/cleared actions create transactions
+- **`updateBill` throws**: it returns nothing on success, and throws `BillNotFoundError` when the bill is gone (zero rows updated or missing locally) after rolling back. Callers must catch. `hasLoaded` stays false until the first successful bills load, so screens must not show "no longer exists" before then
 - **Token provider timing**: JWT token is set in an effect after session exists; early Supabase calls before this effect runs will fail
 - **Upsert on profile update**: updateUser calls upsert (not insert), so new Supabase profiles are created on first update if they don't exist
 - **Account deletion order**: transactions are deleted first (FK dependency), then bills, then profile; all in one try-catch
 
 ## Related specs
 
-(None yet)
+- [0002 Bill editing and deletion](../docs/specs/0002-bill-edit-delete/index.md)
 
 _Drafted by /audit from the repo, worth a quick human pass. Edit freely: once a line stops matching this draft, later runs treat it as curated and will flag rather than overwrite it._

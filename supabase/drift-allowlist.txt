@@ -1,0 +1,5 @@
+# Drift allowlist for `npm run db:drift` (spec 0004).
+# Each entry is one exact line that `supabase db diff --remote` prints which is not a
+# real difference. Put a one line "# reason" directly above every entry; an entry with
+# no reason makes db:drift fail. Keep this list short: every line here can hide drift.
+

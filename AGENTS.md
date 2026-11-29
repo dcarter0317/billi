@@ -7,10 +7,11 @@
 - **UI**: React Native Paper (Material Design 3), Lucide React Native (icons), Expo Linear Gradient
 - **Key dependencies**: Clerk (@clerk/clerk-expo) for auth, Supabase for database, React Native Reanimated v4, React Native Gifted Charts (pie charts), React Native Draggable FlatList
 - **Package manager**: npm
+- **Device features**: expo-notifications (local bill reminders), expo-local-authentication (biometric lock), expo-secure-store (Clerk token cache)
 
 ## Build approach
 
-Mobile-first app with web support, built via Expo. Journey approach: complete user paths for bill management, budgeting, and personal finance tracking across iOS, Android, and web.
+Tracer Bullet (complete real features end to end, then thicken each segment). Mobile-first app with web support, built via Expo across iOS, Android, and web.
 
 ## Commands
 
@@ -34,6 +35,15 @@ npm run web
 
 # Build for production
 eas build
+
+# Lint
+npm run lint
+
+# Database (Supabase CLI, needs Docker): see supabase/README.md
+npm run db:start   # also db:stop, db:reset, db:new, db:check, db:push, db:drift
+
+# Test
+# No test suite is configured yet (no test script in package.json)
 ```
 
 ## Specs
@@ -49,7 +59,8 @@ Stored in `docs/specs/`. Format: `docs/specs/NNNN-title.md`.
 - **File-based routing** with Expo Router: app directory structure maps to routes
 - **Theme system**: dark and light themes defined in constants; theme switching managed in UserPreferencesContext
 - **Clerk JWT injection** into Supabase requests via custom fetch wrapper for secure database access
-- **Pay period logic** complex (8 occurrence types, semi-monthly config): concentrated in `utils/date.ts` and `context/UserPreferencesContext.tsx`
+- **Database changes** live in `supabase/migrations/` as CLI migrations, never only in the Supabase editor (see supabase/AGENTS.md)
+- **Android builds need JDK 17 to 21**: `npm run android` runs Gradle 8.14, which fails on Java 25 ("Unsupported class file major version 69"); set `JAVA_HOME` to a 21 JDK for the build
 
 ## Agent skills
 
@@ -67,5 +78,6 @@ Stored in `docs/specs/`. Format: `docs/specs/NNNN-title.md`.
 - [context/AGENTS.md](context/AGENTS.md): State management and Clerk ↔ Supabase data syncing (user profiles, bills, preferences)
 - [utils/AGENTS.md](utils/AGENTS.md): Date calculations for pay periods and recurrence, currency formatting
 - [services/AGENTS.md](services/AGENTS.md): Clerk auth and Supabase database client setup with JWT token injection
+- [supabase/AGENTS.md](supabase/AGENTS.md): Database migrations, local stack, seed data, and drift check
 
 _Drafted by /audit from the repo, worth a quick human pass. Edit freely: once a line stops matching this draft, later runs treat it as curated and will flag rather than overwrite it._

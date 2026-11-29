@@ -41,8 +41,10 @@ yarn-error.*
 /ios
 /android
 
-# database files
+# database files (only Supabase CLI migrations and seed are tracked; see supabase/README.md)
 *.sql
+!supabase/migrations/*.sql
+!supabase/seed.sql
 
 # credentials
 credentials.json
