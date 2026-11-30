@@ -40,7 +40,7 @@ Use bills named "ZZ-TEST …" in your real account and delete them afterwards. A
 - [ ] Tap Paid then Cleared on the same bill quickly while the network is slow → the second control is disabled until the first finishes → AC-5, AC-6
 - [x] Add a bill with Is Paid on → it counts in the Paid total, and the Paid switch on the list can turn it off with no "earlier day" error; the delete dialog then shows no linked records → AC-6, AC-7, AC-13 (web 2026-11-29)
 - [x] Pay a bill, check Cleared from the list, open Edit, uncheck Cleared and save → the bill is Paid, and the list Paid switch can then undo it with no error → AC-7, AC-13 (web 2026-11-29)
-- [ ] Add a bill as Paid while record writes fail → the bill is added as unpaid with the message "Bill added as unpaid…" → AC-6, AC-13
+- [x] Add a bill as Paid while record writes fail → the bill is added as unpaid with the message "Bill added as unpaid…" → AC-6, AC-13 (web 2026-11-30: the first review found the fallback never reached the server; fixed by passing the new bill to updateBill. Re-run: the request log shows POST bills, the failed POST transactions, then PATCH bills; the list shows the bill Due soon, the Paid total unchanged, and the message shown)
 - [ ] Legacy Cleared and unpaid bill: uncheck Cleared from the list → it becomes Paid with a PAID record, and an installment bill's paid count goes up by one; the Paid total counts a legacy Cleared bill before and after → AC-3, AC-5
 - [x] After the Home overdue link opens Bills, the URL no longer carries `status` or `at`, and the Overdue filter stays → AC-10 (web 2026-11-29)
 

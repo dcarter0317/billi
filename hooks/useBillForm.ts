@@ -357,7 +357,8 @@ export function useBillForm() {
                         recordFailed = true;
                         // Do not leave a paid bill with no record: add it as unpaid instead
                         try {
-                            await updateBill(created.id, { isPaid: false, isCleared: false, clearedDate: '' });
+                            // `created` is passed because this render's bill list does not have the new bill yet
+                            await updateBill(created.id, { isPaid: false, isCleared: false, clearedDate: '' }, created);
                         } catch (undoError) {
                             console.error('Could not set the new bill back to unpaid:', undoError);
                         }

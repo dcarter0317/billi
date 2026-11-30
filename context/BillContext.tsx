@@ -78,7 +78,8 @@ interface BillContextType {
     error: string | null;
     /** Returns the created bill, or null when the add failed (the error is on `error`). */
     addBill: (bill: Omit<Bill, 'id'>) => Promise<Bill | null>;
-    updateBill: (id: string, updates: Partial<Bill>) => Promise<void>;
+    /** `knownBill` is for a caller holding a bill this render of the provider has not seen yet (one just added). */
+    updateBill: (id: string, updates: Partial<Bill>, knownBill?: Bill) => Promise<void>;
     deleteBill: (id: string, options: DeleteBillOptions) => Promise<void>;
     toggleBillStatus: (id: string, providedDueDate?: string) => Promise<void>;
     toggleClearStatus: (id: string, providedDueDate?: string) => Promise<void>;
@@ -442,8 +443,8 @@ export function BillProvider({ children }: { children: ReactNode }) {
         }
     };
 
-    const updateBill = async (id: string, updates: Partial<Bill>) => {
-        const originalBill = bills.find(b => b.id === id);
+    const updateBill = async (id: string, updates: Partial<Bill>, knownBill?: Bill) => {
+        const originalBill = bills.find(b => b.id === id) ?? knownBill;
         if (!originalBill) throw new BillNotFoundError();
 
         // Optimistic UI

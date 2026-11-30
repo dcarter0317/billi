@@ -147,6 +147,8 @@ Tracer Bullet order (the project default): first a thin thread from rule to scre
 - Undo only reaches the same local day's record. Undoing a payment made on an earlier day is not supported by this switch, and the user must use payment record delete (scope item 11) instead.
 - Cleared implies Paid changes behavior for anyone who used the flags independently.
 - After Reset All Statuses, paying the same bill again on the same day reuses that day's record (one record per bill per day), so an undo then removes it, including the History the reset kept. Accepted for now: paying again restores it. A record id stored on the bill would remove the ambiguity if this proves confusing.
+- **Known limit (found in review):** a payment's record is matched by "today" and type, not tied to the bill's payment cycle. Two cases follow. (1) A bill paid on day 1 and then cleared on day 2 gets a new CLEARED row on day 2; unchecking Cleared turns it into PAID, and turning Paid off removes only that row, leaving the day 1 row in History, so one payment can count twice in the totals. The same happens when a legacy Cleared bill is unchecked. (2) Paying two occurrences of one bill on the same day shares one History row, so undoing the second payment deletes the row and the first payment disappears from History. Accepted for now. The fix is the runner up in Rationale: store the record id on the bill (a new column, so a migration after spec 0004's baseline).
+- **Decision (found in review):** marking Cleared in the edit form on a bill that was already paid today leaves today's History row as PAID, because spec 0002 says edits never change existing rows (the list checkbox upgrades the row to CLEARED instead). Accepted: the bill shows Cleared, the History row keeps its PAID label until the record id fix exists.
 - Pay and undo are two requests (the record, then the bill) with a best effort compensating step. If the connection is still down when the compensation runs, a record can be left without the bill change, or the reverse. A `pay_bill` database function that does both in one transaction (like `delete_bill`) would remove the gap; deferred until database SQL is under version control (spec 0004).
 
 **Neutral**:
@@ -156,5 +158,6 @@ Tracer Bullet order (the project default): first a thin thread from rule to scre
 
 ## Follow-up
 
+- [ ] Add a record id column on bills (after spec 0004's baseline migration) and use it for undo and Cleared, which removes the two known limits above.
 - [ ] Scope item 11 (single payment record delete) now has another reason to be decided, because undo only covers today's record.
 - [ ] After building, update `context/AGENTS.md` (the Gotchas about transactions and status toggles) and `utils/AGENTS.md` (the new status helper), which `/sync` can do.

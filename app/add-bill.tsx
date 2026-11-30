@@ -7,7 +7,6 @@ import { formatDate } from '../utils/date';
 import { getCurrencySymbol } from '../utils/currency';
 import { CATEGORIES } from '../constants/categories';
 import { OCCURRENCES, WEEKDAYS, isWeekly, getOrdinalSuffix } from '../utils/billForm';
-import { PAID_LOCKED_MESSAGE } from '../context/BillContext';
 import { useBillForm } from '../hooks/useBillForm';
 import { AmountField } from '../components/bill-form/AmountField';
 import { CountedInput } from '../components/bill-form/CountedInput';

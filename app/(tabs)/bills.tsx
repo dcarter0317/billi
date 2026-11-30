@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useMemo, useRef, useState } from 'react';
 import { View, StyleSheet, TouchableOpacity, Switch, KeyboardAvoidingView, Platform, Alert, ScrollView, Pressable } from 'react-native';
 import { Text, Card, useTheme, FAB, IconButton, Checkbox, Button, Portal, Avatar, Snackbar } from 'react-native-paper';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -36,11 +36,14 @@ export default function BillsScreen() {
     const deleteFlow = useDeleteBill();
     const [statusError, setStatusError] = useState<string | null>(null);
     // One status change at a time: a second tap (Paid then Cleared) must not overlap the first one's rollback
+    // A ref decides (state is one render late, so a fast double tap could start two); the state only drives the UI
+    const statusBusyRef = useRef(false);
     const [statusBusy, setStatusBusy] = useState(false);
     const today = useLocalDay();
 
     const runStatusToggle = async (action: () => Promise<void>) => {
-        if (statusBusy) return;
+        if (statusBusyRef.current) return;
+        statusBusyRef.current = true;
         setStatusBusy(true);
         try {
             await action();
@@ -48,11 +51,14 @@ export default function BillsScreen() {
             const detail = err instanceof Error ? err.message : (err as { message?: string })?.message ?? String(err);
             setStatusError(`Couldn't update this bill's status: ${detail}`);
         } finally {
+            statusBusyRef.current = false;
             setStatusBusy(false);
         }
     };
 
     const handleReset = () => {
+        // Reset rewrites every bill, so it must not run while a pay, clear or undo is still in flight
+        if (statusBusyRef.current) return;
         Alert.alert(
             "Reset All Statuses",
             "This will mark all bills as 'PAY' and uncheck all 'Payment Cleared' boxes. Are you sure?",
@@ -77,7 +83,7 @@ export default function BillsScreen() {
         // Status is judged on each row as shown, so a projected occurrence uses its own date
         const matchesStatus = (bill: Bill) => {
             if (statusFilter === 'all') return true;
-            const status = getBillStatus(bill, preferences.upcomingReminderDays);
+            const status = getBillStatus(bill, preferences.upcomingReminderDays, today);
             if (statusFilter === 'paid') return isSettled(status);
             return status === statusFilter;
         };

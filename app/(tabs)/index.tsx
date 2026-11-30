@@ -157,7 +157,7 @@ export default function HomeScreen() {
         let count = 0;
         let total = 0;
         bills.forEach((bill: Bill) => {
-            if (getBillStatus(bill, preferences.upcomingReminderDays) !== 'overdue') return;
+            if (getBillStatus(bill, preferences.upcomingReminderDays, today) !== 'overdue') return;
             count += 1;
             total += parseFloat(bill.amount) || 0;
         });
