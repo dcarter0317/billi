@@ -32,7 +32,7 @@ The CLI is pinned in `package.json`. Always run it through `npx supabase` or the
 
 ## Daily flow for a schema change
 
-1. `npm run db:new <name>`. The drift check must pass. (It cannot pass until the baseline migration from `db pull` is in `supabase/migrations/`, so finish the baseline first; see spec 0004.)
+1. `npm run db:new <name>`. The drift check must pass.
 2. Write the SQL in the new file under `supabase/migrations/`.
 3. `npm run db:reset`. It must replay cleanly and the seed must load.
 4. Test in SQL, including row level security as a seed user (below).
@@ -61,7 +61,7 @@ rollback;
 
 ## Seed data
 
-`seed.sql` is empty for now: it can only be written once the production baseline migration defines the tables. The plan is two fake users, `user_seed_a` and `user_seed_b`, each with one profile, three bills (one an installment bill), and two payment records, which the row level security check above relies on. Seed data runs on `db:reset` only. It must never contain real user data, and it never runs against production: `db push` skips seed by default, and you should never pass `--include-seed`.
+`seed.sql` creates two fake users, `user_seed_a` and `user_seed_b`, each with one profile, three bills (one an installment bill), and two payment records, which the row level security check above relies on. Seed data runs on `db:reset` only. It must never contain real user data, and it never runs against production: `db push` skips seed by default, and you should never pass `--include-seed`.
 
 ## Emergency fix rule
 
@@ -93,7 +93,7 @@ npx supabase db dump --remote --data-only -f ~/billi-backups/$(date +%F)-data.sq
 
 To rebuild the schema on a fresh project: link the CLI to it, run `npm run db:push`, then work through the checklist below. To restore data, load the data dump with `psql` against the new project's connection string. **When you are done, link the CLI back to production** (`npx supabase link --project-ref rxvnoufalanogswhzmva`). Until you do, every `--remote` command, including `npm run db:push`, targets the replacement project.
 
-The one time baseline (2026-11-23) marked the three original February history entries as `reverted`. If you ever need to undo that repair (it changes history only, never the schema):
+The one time baseline (2026-11-30) marked the three original February history entries as `reverted`. If you ever need to undo that repair (it changes history only, never the schema):
 
 ```bash
 npx supabase migration repair --remote --status applied 20260220215636 20260220225803 20260220230642
