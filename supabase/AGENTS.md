@@ -28,6 +28,7 @@ Every database change (tables, columns, row level security policies, functions, 
 - **Docker must be running** for start, reset, new, push, and drift
 - **Never write the database password to a file in the repo**: export `SUPABASE_DB_PASSWORD` in the terminal instead
 - **The baseline holds `delete_bill` and `requesting_user_id`**, so a fresh replay now has them
+- **Payments must point at the user's own bill**: the `transactions` insert and update policies reject a `bill_id` owned by someone else (migration `20261130151632`)
 - **Port 54322 clashes with other local Supabase projects**: stop the other stack first (`npx supabase stop --project-id <its id>`), or `db:start` fails with "port is already allocated"
 
 ## Related specs
