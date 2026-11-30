@@ -493,26 +493,23 @@ export function BillProvider({ children }: { children: ReactNode }) {
         }
 
         try {
-            if (isSignedIn && user) {
-                await waitForInitialization();
-                const { error } = await supabase.rpc('delete_bill', {
-                    p_bill_id: id,
-                    p_keep_history: keepHistory,
-                });
+            if (!isSignedIn || !user) throw new Error('Not signed in.');
+            await waitForInitialization();
+            const { error } = await supabase.rpc('delete_bill', {
+                p_bill_id: id,
+                p_keep_history: keepHistory,
+            });
 
-                if (error) {
-                    if (error.code === 'P0002') {
-                        // Already deleted elsewhere: that is the outcome the user wanted.
-                        await refreshBills();
-                        setTransactionsVersion(v => v + 1);
-                        return;
-                    }
-                    throw error;
+            if (error) {
+                if (error.code === 'P0002') {
+                    // Already deleted elsewhere: that is the outcome the user wanted.
+                    await refreshBills();
+                    setTransactionsVersion(v => v + 1);
+                    return;
                 }
-                setTransactionsVersion(v => v + 1);
-            } else if (billToDelete) {
-                await saveBillsToStorage(bills.filter((b: Bill) => b.id !== id));
+                throw error;
             }
+            setTransactionsVersion(v => v + 1);
         } catch (err) {
             console.error('Error deleting bill:', err);
             // Roll back by reinserting at the original position
