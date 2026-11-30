@@ -232,8 +232,8 @@ Ordered as a tracer bullet: tasks 1 to 3 run the thinnest real thread end to end
 
 ## Follow-up
 
-- [ ] Update spec 0002's Configuration and Migration plan notes to point at the baseline migration, and tick its "Decide where database SQL is kept" follow up.
-- [ ] `/sync` should add the migration workflow to [services/AGENTS.md](../../services/AGENTS.md) (pointer to `supabase/README.md`) and the `db:*` commands to the root `AGENTS.md` Commands block.
+- [x] Update spec 0002's Configuration and Migration plan notes to point at the baseline migration, and tick its "Decide where database SQL is kept" follow up.
+- [x] `/sync` should add the migration workflow to [services/AGENTS.md](../../services/AGENTS.md) (pointer to `supabase/README.md`) and the `db:*` commands to the root `AGENTS.md` Commands block.
 - [ ] `early_access.user_id` is `uuid`, but Clerk user ids are text, so its `*_own` policies likely never match a real user. Decide whether to fix the column type or drop the table, as its own migration.
 - [ ] `bills.user_id` and `transactions.user_id` allow empty values. Consider `not null` once you confirm no rows are empty.
 - [ ] Generated TypeScript types from the schema (`supabase gen types`) to replace hand written row types, as its own change.
