@@ -77,7 +77,7 @@ interface BillContextType {
     transactionsVersion: number;
     error: string | null;
     /** Returns the created bill, or null when the add failed (the error is on `error`). */
-    addBill: (bill: Omit<Bill, 'id'>) => Promise<Bill | null>;
+    addBill: (bill: Omit<Bill, 'id'>) => Promise<Bill>;
     /** `knownBill` is for a caller holding a bill this render of the provider has not seen yet (one just added). */
     updateBill: (id: string, updates: Partial<Bill>, knownBill?: Bill) => Promise<void>;
     deleteBill: (id: string, options: DeleteBillOptions) => Promise<void>;
@@ -387,7 +387,7 @@ export function BillProvider({ children }: { children: ReactNode }) {
         refreshBills();
     }, [isLoaded, isSignedIn, user?.id]);
 
-    const addBill = async (bill: Omit<Bill, 'id'>): Promise<Bill | null> => {
+    const addBill = async (bill: Omit<Bill, 'id'>): Promise<Bill> => {
         setLoading(true);
         setError(null);
 
@@ -425,7 +425,7 @@ export function BillProvider({ children }: { children: ReactNode }) {
                     setBillsState(prev => prev.map(b => b.id === tempId ? realBill : b));
                     return realBill;
                 }
-                return null;
+                throw new Error('Bill was not returned after insert.');
             }
             const newId = Math.random().toString(36).substr(2, 9);
             const updatedBills = bills.map(b => b.id === tempId ? { ...b, id: newId } : b);
@@ -437,7 +437,7 @@ export function BillProvider({ children }: { children: ReactNode }) {
             setError(err.message || 'Failed to add bill.');
             // Rollback optimistic update
             setBillsState(prev => prev.filter(b => b.id !== tempId));
-            return null;
+            throw err;
         } finally {
             setLoading(false);
         }

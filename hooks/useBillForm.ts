@@ -349,7 +349,7 @@ export function useBillForm() {
                 const created = await addBill(payload);
                 // A bill added as Paid or Cleared needs its History record too, or it could never be undone
                 let recordFailed = false;
-                if (created && (payload.isPaid || payload.isCleared)) {
+                if (payload.isPaid || payload.isCleared) {
                     try {
                         await recordTransaction(created, payload.isCleared ? 'CLEARED' : 'PAID');
                     } catch (recordError) {
