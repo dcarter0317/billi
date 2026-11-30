@@ -7,14 +7,6 @@
 
 Bills already have Paid and Cleared switches, but the app only shows "overdue" or "due soon" as a small badge, and the status filter cannot find overdue bills. Turning Paid off again also leaves the old payment record behind, so History and totals can be wrong. This spec shows one clear status on every bill (Overdue, Due soon, Upcoming, Paid, Cleared), worked out from the flags and the due date, with no new database column. It also makes Paid and undo honest: the payment record and the bill always agree.
 
-## Context
-
-The status of a bill is spread over three places. Two saved flags (`isPaid`, `isCleared`) live on the bill. Overdue and due soon are worked out in `getBillAlertStatus` in `utils/date.ts` and shown only as a badge on the Bills tab. A separate color helper, `getBillStatusColor`, uses a different day rule (`Math.ceil` against the current time) than the badge rule (midnight comparison), so the color and the badge can disagree around the due date.
-
-The paid flow has three gaps. `recordTransaction` swallows its own errors, so the switch can say Paid while History has no record. Turning Paid off does not remove the record it created, so a toggle on and off can double count in totals. The two flags are independent, so a bill can be Cleared and not Paid. Records are kept one per bill per day: paying and then clearing upgrades the same record from PAID to CLEARED. That "today" check uses the UTC date, which differs from the user's local day in the evening for most time zones.
-
-Status filters only offer All, Paid and Unpaid (`BillStatusFilter` in `hooks/useBillFilters.ts`, rendered by `components/FilterBar.tsx`). The Home tab hides settled bills but does not call attention to overdue ones.
-
 ## Requirements
 
 **User stories**:
@@ -40,44 +32,6 @@ Status filters only offer All, Paid and Unpaid (`BillStatusFilter` in `hooks/use
 - **AC-12**: Reset All Statuses keeps its current behavior: it clears the paid and cleared flags and leaves all payment records in History.
 - **AC-13**: Saving the edit bill form with Is Paid (or Is Cleared) turned on, when it was off, records the same payment record as the Paid switch and Payment Cleared checkbox. If the record cannot be written, the save stops, the bill is not marked paid, and the user stays on the form with an error. Status controls on the Bills list show the real failure message in a snackbar. (Added after spec 0002 testing found paid bills with no History record. Built early in `hooks/useBillForm.ts` and `app/(tabs)/bills.tsx`.)
 
-## Options considered
-
-### Option 1: Derive status from the existing flags and due date
-
-Keep `isPaid` and `isCleared` as the only saved state. A single helper works out the display state from the flags, the due date and the reminder days setting.
-
-**Pros**:
-
-- No migration and no database change, and nothing to go out of date at midnight.
-- Fixes the color and badge disagreement by using one rule.
-
-**Cons**:
-
-- Overdue cannot be queried in the database, so filtering happens in the app. Fine at personal bill volumes.
-
-### Option 2: Save a status column on each bill
-
-Add a `status` column and keep it current whenever bills change.
-
-**Pros**:
-
-- Easy to read and query.
-
-**Cons**:
-
-- Overdue changes with time, not with user action, so the value drifts without a scheduled job.
-- Needs a migration, and SQL is not under version control yet (scope item 9).
-
-### Option 3: Drop Cleared, keep only Paid
-
-**Pros**:
-
-- Simplest model.
-
-**Cons**:
-
-- Removes a feature already built and used, and changes History and totals.
-
 ## Decision
 
 **Chosen option**: Option 1: Derive status from the existing flags and due date
@@ -85,12 +39,6 @@ Add a `status` column and keep it current whenever bills change.
 Show five derived states from `isPaid`, `isCleared`, the due date and `upcomingReminderDays`, make Cleared imply Paid, and make paying and undoing keep the bill and its payment record in agreement.
 
 **Implementation skills**: `expo-router` (`expo/skills`, `.claude/skills/expo-router/`) · `supabase` (`supabase/agent-skills`, `.claude/skills/supabase/`) · `typescript-advanced-types` (`wshobson/agents`, `.claude/skills/typescript-advanced-types/`) · `vercel-react-native-skills` (`vercel-labs/agent-skills`, `.claude/skills/vercel-react-native-skills/`)
-
-## Rationale
-
-The status the user cares most about, overdue, depends on today's date, so saving it invites stale data and needs a job to refresh it. Deriving it from two flags that already exist costs no migration, which matters because SQL is not yet kept in the repo. The existing reminder days setting already defines "soon" for the badge, so reusing it keeps one number for the user to understand.
-
-Cleared implies Paid because two independent flags can contradict each other, and the payment record already treats clearing as an upgrade of the paid record. Removing the record on undo follows the same logic: the record is the proof of payment, so it should exist exactly when the bill is Paid. The runner up for finding the record, storing a record id on the bill, would be exact but needs a new column; matching the PAID record from the user's local today is enough because records are one per bill per day.
 
 ## Feature design
 
@@ -199,6 +147,8 @@ Tracer Bullet order (the project default): first a thin thread from rule to scre
 - Undo only reaches the same local day's record. Undoing a payment made on an earlier day is not supported by this switch, and the user must use payment record delete (scope item 11) instead.
 - Cleared implies Paid changes behavior for anyone who used the flags independently.
 - After Reset All Statuses, paying the same bill again on the same day reuses that day's record (one record per bill per day), so an undo then removes it, including the History the reset kept. Accepted for now: paying again restores it. A record id stored on the bill would remove the ambiguity if this proves confusing.
+- **Known limit (found in review):** a payment's record is matched by "today" and type, not tied to the bill's payment cycle. Two cases follow. (1) A bill paid on day 1 and then cleared on day 2 gets a new CLEARED row on day 2; unchecking Cleared turns it into PAID, and turning Paid off removes only that row, leaving the day 1 row in History, so one payment can count twice in the totals. The same happens when a legacy Cleared bill is unchecked. (2) Paying two occurrences of one bill on the same day shares one History row, so undoing the second payment deletes the row and the first payment disappears from History. Accepted for now. The fix is the runner up in Rationale: store the record id on the bill (a new column, so a migration after spec 0004's baseline).
+- **Decision (found in review):** marking Cleared in the edit form on a bill that was already paid today leaves today's History row as PAID, because spec 0002 says edits never change existing rows (the list checkbox upgrades the row to CLEARED instead). Accepted: the bill shows Cleared, the History row keeps its PAID label until the record id fix exists.
 - Pay and undo are two requests (the record, then the bill) with a best effort compensating step. If the connection is still down when the compensation runs, a record can be left without the bill change, or the reverse. A `pay_bill` database function that does both in one transaction (like `delete_bill`) would remove the gap; deferred until database SQL is under version control (spec 0004).
 
 **Neutral**:
@@ -208,5 +158,6 @@ Tracer Bullet order (the project default): first a thin thread from rule to scre
 
 ## Follow-up
 
+- [ ] Add a record id column on bills (after spec 0004's baseline migration) and use it for undo and Cleared, which removes the two known limits above.
 - [ ] Scope item 11 (single payment record delete) now has another reason to be decided, because undo only covers today's record.
 - [ ] After building, update `context/AGENTS.md` (the Gotchas about transactions and status toggles) and `utils/AGENTS.md` (the new status helper), which `/sync` can do.

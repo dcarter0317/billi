@@ -92,42 +92,6 @@ export function getAnchorMonthRange(anchorDate: Date, offset = 0): { start: Date
 
 
 
-export const getBillAlertStatus = (dueDateStr: string, bufferDays: number): 'overdue' | 'upcoming' | 'none' => {
-    const today = new Date();
-    today.setHours(0, 0, 0, 0);
-    const dueDate = parseDate(dueDateStr);
-    dueDate.setHours(0, 0, 0, 0);
-
-    if (dueDate < today) {
-        return 'overdue';
-    }
-
-    const diffTime = dueDate.getTime() - today.getTime();
-    const diffDays = Math.floor(diffTime / (1000 * 60 * 60 * 24));
-
-    if (diffDays <= bufferDays) {
-        return 'upcoming';
-    }
-
-    return 'none';
-};
-
-export const getBillStatusColor = (bill: Bill, theme: any) => {
-    if (bill.isPaid || bill.isCleared) {
-        return theme.dark ? theme.colors.success : '#1B5E20';
-    }
-    const today = new Date();
-    const dueDate = parseDate(bill.dueDate);
-    const diffTime = dueDate.getTime() - today.getTime();
-    const diffDays = Math.ceil(diffTime / (1000 * 60 * 60 * 24));
-
-    if (diffDays <= 0) return theme.colors.error;
-    if (diffDays <= 2) {
-        return theme.dark ? theme.colors.error : '#B71C1C';
-    }
-    return theme.dark ? (theme.colors as any).warning : '#E65100';
-};
-
 /**
  * Returns all occurrences of a bill that fall within the given [start, end] interval.
  */

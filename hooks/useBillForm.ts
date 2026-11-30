@@ -2,7 +2,7 @@ import { useState, useEffect, useCallback, useRef } from 'react';
 import { ScrollView, Platform } from 'react-native';
 import { useRouter, useLocalSearchParams, useNavigation } from 'expo-router';
 import { usePreventRemove } from '@react-navigation/native';
-import { useBills, Bill, BillNotFoundError } from '../context/BillContext';
+import { useBills, Bill, BillNotFoundError, PAID_LOCKED_MESSAGE, RecordedTransaction } from '../context/BillContext';
 import { useDeleteBill, targetFromBill } from './useDeleteBill';
 import { parseDate } from '../utils/date';
 import { CATEGORIES } from '../constants/categories';
@@ -23,8 +23,9 @@ import {
 
 type ValidatedField = 'title' | 'amount' | 'category' | 'notes';
 
+export const EDIT_PAID_LOCKED_MESSAGE = 'To turn Paid off, use the Paid switch on the Bills list, so its payment record is handled too.';
+export const ADD_RECORD_FAILED_MESSAGE = "Bill added as unpaid, because its payment couldn't be saved. Mark it paid from the Bills list.";
 export const SAVE_FAILED_MESSAGE = "Couldn't save your changes. Check your connection and try again.";
-export const HISTORY_FAILED_MESSAGE = "Bill saved, but the payment couldn't be added to History.";
 export const NOT_FOUND_MESSAGE = 'This bill no longer exists';
 
 /** State, validation and saving for the add and edit bill screen. */
@@ -32,7 +33,7 @@ export function useBillForm() {
     const router = useRouter();
     const params = useLocalSearchParams();
     const navigation = useNavigation();
-    const { addBill, updateBill, recordTransaction, bills, hasLoaded } = useBills();
+    const { addBill, updateBill, recordTransaction, revertRecord, demoteClearedRecord, bills, hasLoaded } = useBills();
 
     const id = Array.isArray(params.id) ? params.id[0] : params.id;
     const isEdit = params.isEdit === 'true' && !!id;
@@ -117,7 +118,8 @@ export function useBillForm() {
             setCustomCategory('');
         }
 
-        setIsPaid(editingBill.isPaid || false);
+        // A legacy bill with Cleared on and Paid off counts as Paid (Cleared implies Paid)
+        setIsPaid(editingBill.isPaid || editingBill.isCleared || false);
         setIsCleared(editingBill.isCleared || false);
         setOccurrence(editingBill.occurrence || 'Every Month');
         setDueDays(editingBill.dueDays || []);
@@ -197,6 +199,25 @@ export function useBillForm() {
     const showSnackbar = (message: string, type: 'success' | 'error') => setSnackbar({ visible: true, message, type });
     const dismissSnackbar = () => setSnackbar(prev => ({ ...prev, visible: false }));
 
+    // Cleared implies Paid: checking Cleared turns Paid on, and Paid cannot be turned off while Cleared is on
+    // Why Paid cannot be turned off here, if it cannot: Cleared is on, or the bill was already paid when
+    // the edit began (undoing a payment removes its record, which only the Bills list switch does)
+    const paidLockedReason: string | undefined = isCleared
+        ? PAID_LOCKED_MESSAGE
+        : (isEdit && (editingBill?.isPaid || editingBill?.isCleared) ? EDIT_PAID_LOCKED_MESSAGE : undefined);
+
+    const changeIsPaid = (value: boolean) => {
+        if (!value && paidLockedReason) {
+            showSnackbar(paidLockedReason, 'error');
+            return;
+        }
+        setIsPaid(value);
+    };
+    const changeIsCleared = (value: boolean) => {
+        setIsCleared(value);
+        if (value) setIsPaid(true);
+    };
+
     const finalCategory = category === 'Custom' ? customCategory : category;
 
     // A new installment bill is first due on its start date. Editing keeps the current due date,
@@ -204,7 +225,7 @@ export function useBillForm() {
     const dueDate = occurrence === 'Installments' && !isEdit ? installmentStartDate : date;
 
     const values: BillFormValues = {
-        title, amount, date: dueDate, category: finalCategory, isPaid, isCleared, occurrence, dueDays, notes,
+        title, amount, date: dueDate, category: finalCategory, isPaid: isPaid || isCleared, isCleared, occurrence, dueDays, notes,
         totalInstallments, paidInstallments, installmentTotalAmount, installmentStartDate,
         installmentEndDate, installmentRecurrence,
     };
@@ -295,32 +316,57 @@ export function useBillForm() {
         try {
             const payload = buildBillPayload(values, isEdit);
             if (isEdit && id) {
+                // Marking paid or cleared here must leave a History row, like the list controls do (AC-13).
+                // Record first: if it cannot be written the save stops before the bill changes. If the bill
+                // update then fails (or the bill was deleted elsewhere), the record just made is put back.
                 const before = editingBill;
-                // Update first: it detects a deleted bill and rolls back on failure, so a failed
-                // save can never leave a payment record behind.
-                await updateBill(id, payload);
-                setSaved(true);
-                // Marking paid or cleared here must leave a History row, like the list controls do.
-                let historyFailed = false;
+                let record: RecordedTransaction | null = null;
                 if (before) {
                     const merged = { ...before, ...payload };
-                    try {
-                        // Edits never change an existing History row, so a record already made today stays as it is.
-                        // Newly paid and cleared in one save is one record, marked cleared.
-                        const keep = { preserveExisting: true };
-                        if (payload.isCleared && !before.isCleared) await recordTransaction(merged, 'CLEARED', keep);
-                        else if (payload.isPaid && !before.isPaid) await recordTransaction(merged, 'PAID', keep);
-                    } catch (historyError) {
-                        console.error('Bill saved but history record failed:', historyError);
-                        historyFailed = true;
+                    // Edits never change an existing History row, so a record already made today stays as it is.
+                    // Newly paid and cleared in one save is one record, marked cleared.
+                    const keep = { preserveExisting: true };
+                    // A legacy Cleared bill with Paid off already counts as settled, so it is not newly paid
+                    const wasSettled = before.isPaid || before.isCleared;
+                    if (payload.isCleared && !before.isCleared) record = await recordTransaction(merged, 'CLEARED', keep);
+                    else if (payload.isPaid && !wasSettled) record = await recordTransaction(merged, 'PAID', keep);
+                    else if (before.isCleared && !payload.isCleared) {
+                        // Unchecking Cleared: today's CLEARED record goes back to PAID, as the list checkbox does.
+                        // A legacy Cleared bill with Paid off becomes Paid here, so it needs a PAID record.
+                        record = await demoteClearedRecord(id);
+                        if (!record && !before.isPaid) record = await recordTransaction(merged, 'PAID', keep);
                     }
                 }
-                if (historyFailed) showSnackbar(HISTORY_FAILED_MESSAGE, 'error');
-                else showSnackbar('Bill updated', 'success');
-            } else {
-                await addBill(payload);
+                try {
+                    await updateBill(id, payload);
+                } catch (updateError) {
+                    await revertRecord(record);
+                    throw updateError;
+                }
                 setSaved(true);
-                showSnackbar('Bill added', 'success');
+                showSnackbar('Bill updated', 'success');
+            } else {
+                const created = await addBill(payload);
+                // A bill added as Paid or Cleared needs its History record too, or it could never be undone
+                let recordFailed = false;
+                if (created && (payload.isPaid || payload.isCleared)) {
+                    try {
+                        await recordTransaction(created, payload.isCleared ? 'CLEARED' : 'PAID');
+                    } catch (recordError) {
+                        console.error('Bill added but its payment record failed:', recordError);
+                        recordFailed = true;
+                        // Do not leave a paid bill with no record: add it as unpaid instead
+                        try {
+                            // `created` is passed because this render's bill list does not have the new bill yet
+                            await updateBill(created.id, { isPaid: false, isCleared: false, clearedDate: '' }, created);
+                        } catch (undoError) {
+                            console.error('Could not set the new bill back to unpaid:', undoError);
+                        }
+                    }
+                }
+                setSaved(true);
+                if (recordFailed) showSnackbar(ADD_RECORD_FAILED_MESSAGE, 'error');
+                else showSnackbar('Bill added', 'success');
             }
             backTimer.current = setTimeout(leaveScreen, 2000);
         } catch (error) {
@@ -412,8 +458,8 @@ export function useBillForm() {
         occurrence, changeOccurrence,
         dueDays, setDueDays,
         date,
-        isPaid, setIsPaid,
-        isCleared, setIsCleared,
+        isPaid, setIsPaid, changeIsPaid, paidLockedReason,
+        isCleared, setIsCleared, changeIsCleared,
         totalInstallments, setTotalInstallments,
         paidInstallments, setPaidInstallments,
         installmentTotalAmount, setInstallmentTotalAmount,

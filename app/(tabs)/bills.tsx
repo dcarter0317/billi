@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useMemo, useRef, useState } from 'react';
 import { View, StyleSheet, TouchableOpacity, Switch, KeyboardAvoidingView, Platform, Alert, ScrollView, Pressable } from 'react-native';
 import { Text, Card, useTheme, FAB, IconButton, Checkbox, Button, Portal, Avatar, Snackbar } from 'react-native-paper';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -10,13 +10,16 @@ import DraggableFlatList, {
 } from 'react-native-draggable-flatlist';
 // Remove unused GHTouchableOpacity
 
-import { useBills, Bill } from '../../context/BillContext';
-import { MONTHS, parseDate, getBillStatusColor, getBillAlertStatus, formatDate, getBillOccurrencesInInterval } from '../../utils/date';
+import { useBills, Bill, PAID_LOCKED_MESSAGE } from '../../context/BillContext';
+import { MONTHS, parseDate, formatDate, getBillOccurrencesInInterval } from '../../utils/date';
+import { getBillStatus, getBillStatusColor, isSettled } from '../../utils/billStatus';
+import BillStatusPill from '../../components/BillStatusPill';
 import { getCurrencySymbol, formatAmount } from '../../utils/currency';
 import { CATEGORY_ICONS } from '../../constants/categories';
 import { useIsFocused } from '@react-navigation/native';
 import FilterBar from '../../components/FilterBar';
 import { useBillFilters } from '../../hooks/useBillFilters';
+import { useLocalDay } from '../../hooks/useLocalDay';
 import { sharedStyles } from '../../constants/sharedStyles';
 import { useDeleteBill, targetFromBill } from '../../hooks/useDeleteBill';
 import { DeleteBillDialog } from '../../components/DeleteBillDialog';
@@ -32,17 +35,30 @@ export default function BillsScreen() {
 
     const deleteFlow = useDeleteBill();
     const [statusError, setStatusError] = useState<string | null>(null);
+    // One status change at a time: a second tap (Paid then Cleared) must not overlap the first one's rollback
+    // A ref decides (state is one render late, so a fast double tap could start two); the state only drives the UI
+    const statusBusyRef = useRef(false);
+    const [statusBusy, setStatusBusy] = useState(false);
+    const today = useLocalDay();
 
     const runStatusToggle = async (action: () => Promise<void>) => {
+        if (statusBusyRef.current) return;
+        statusBusyRef.current = true;
+        setStatusBusy(true);
         try {
             await action();
         } catch (err) {
             const detail = err instanceof Error ? err.message : (err as { message?: string })?.message ?? String(err);
             setStatusError(`Couldn't update this bill's status: ${detail}`);
+        } finally {
+            statusBusyRef.current = false;
+            setStatusBusy(false);
         }
     };
 
     const handleReset = () => {
+        // Reset rewrites every bill, so it must not run while a pay, clear or undo is still in flight
+        if (statusBusyRef.current) return;
         Alert.alert(
             "Reset All Statuses",
             "This will mark all bills as 'PAY' and uncheck all 'Payment Cleared' boxes. Are you sure?",
@@ -64,11 +80,12 @@ export default function BillsScreen() {
         const matchesCategory = (bill: Bill) =>
             selectedCategory === 'All' || bill.category === selectedCategory;
 
+        // Status is judged on each row as shown, so a projected occurrence uses its own date
         const matchesStatus = (bill: Bill) => {
             if (statusFilter === 'all') return true;
-            if (statusFilter === 'paid') return bill.isPaid || bill.isCleared;
-            if (statusFilter === 'unpaid') return !bill.isPaid && !bill.isCleared;
-            return true;
+            const status = getBillStatus(bill, preferences.upcomingReminderDays, today);
+            if (statusFilter === 'paid') return isSettled(status);
+            return status === statusFilter;
         };
 
         const result: Bill[] = [];
@@ -76,7 +93,6 @@ export default function BillsScreen() {
 
         bills.forEach(bill => {
             if (!matchesCategory(bill)) return;
-            if (!matchesStatus(bill)) return;
             if (!bill.title.toLowerCase().includes(searchQuery.toLowerCase())) return;
 
             if (filterPeriod === 'all') {
@@ -114,15 +130,19 @@ export default function BillsScreen() {
             });
         });
 
-        return result.sort((a, b) => parseDate(a.dueDate).getTime() - parseDate(b.dueDate).getTime());
-    }, [bills, searchQuery, filterPeriod, selectedMonth, intervals, selectedCategory, statusFilter]);
+        return result
+            .filter(matchesStatus)
+            .sort((a, b) => parseDate(a.dueDate).getTime() - parseDate(b.dueDate).getTime());
+    }, [bills, searchQuery, filterPeriod, selectedMonth, intervals, selectedCategory, statusFilter, preferences.upcomingReminderDays, today]);
 
     const paidTotal = useMemo(() => {
         return filteredBills
-            .filter(b => b.isPaid)
+            .filter(b => b.isPaid || b.isCleared)
             .reduce((sum, b) => sum + parseFloat(b.amount || '0'), 0)
             .toFixed(2);
     }, [filteredBills]);
+
+    const colorFor = (bill: Bill) => getBillStatusColor(getBillStatus(bill, preferences.upcomingReminderDays), theme);
 
     const renderItem = ({ item, drag, isActive }: RenderItemParams<Bill>) => (
         <ScaleDecorator>
@@ -148,30 +168,7 @@ export default function BillsScreen() {
                         <View style={styles.cardLeft}>
                             <View style={{ flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: 8 }}>
                                 <Text variant="titleMedium" style={{ fontWeight: 'bold' }}>{item.title}</Text>
-                                {(() => {
-                                    const alertStatus = getBillAlertStatus(item.dueDate, preferences.upcomingReminderDays);
-                                    if (alertStatus === 'none' || item.isPaid || item.isCleared) return null;
-
-                                    const today = new Date();
-                                    today.setHours(0, 0, 0, 0);
-                                    const dueDate = parseDate(item.dueDate);
-                                    dueDate.setHours(0, 0, 0, 0);
-                                    const diffDays = Math.floor((dueDate.getTime() - today.getTime()) / (1000 * 60 * 60 * 24));
-
-                                    return (
-                                        <View style={[
-                                            styles.alertBadge,
-                                            { backgroundColor: alertStatus === 'overdue' ? 'rgba(211, 47, 47, 0.1)' : 'rgba(245, 124, 0, 0.1)' }
-                                        ]}>
-                                            <Text variant="labelSmall" style={[
-                                                styles.alertText,
-                                                { color: alertStatus === 'overdue' ? '#D32F2F' : '#F57C00' }
-                                            ]}>
-                                                {alertStatus === 'overdue' ? 'OVERDUE' : `DUE IN ${diffDays} ${diffDays === 1 ? 'DAY' : 'DAYS'}`}
-                                            </Text>
-                                        </View>
-                                    );
-                                })()}
+                                <BillStatusPill status={getBillStatus(item, preferences.upcomingReminderDays)} />
                             </View>
                             <Text variant="bodySmall" style={{ color: theme.colors.onSurfaceVariant }}>
                                 Due {item.dueDate}
@@ -237,25 +234,33 @@ export default function BillsScreen() {
                                         variant="labelSmall"
                                         style={[
                                             styles.statusLabel,
-                                            { color: getBillStatusColor(item, theme) }
+                                            { color: colorFor(item) }
                                         ]}
                                     >
-                                        {item.isPaid ? 'PAID' : 'PAY'}
+                                        {item.isPaid || item.isCleared ? 'PAID' : 'PAY'}
                                     </Text>
                                     <Switch
-                                        value={item.isPaid}
-                                        onValueChange={() => runStatusToggle(() => toggleBillStatus(item.id, item.dueDate))}
+                                        value={item.isPaid || item.isCleared}
+                                        disabled={statusBusy}
+                                        onValueChange={() => {
+                                            // Cleared implies Paid: the switch stays on and explains why
+                                            if (item.isCleared) setStatusError(PAID_LOCKED_MESSAGE);
+                                            else runStatusToggle(() => toggleBillStatus(item.id, item.dueDate));
+                                        }}
+                                        accessibilityLabel={`Paid, ${item.title}`}
+                                        accessibilityHint={item.isCleared ? PAID_LOCKED_MESSAGE : undefined}
                                         trackColor={{
-                                            false: getBillStatusColor(item, theme),
+                                            false: colorFor(item),
                                             true: (theme.colors as any).success || theme.colors.primary
                                         }}
                                         thumbColor="#fff"
-                                        ios_backgroundColor={getBillStatusColor(item, theme)}
+                                        ios_backgroundColor={colorFor(item)}
                                     />
                                 </View>
                                 <View style={styles.clearedRow}>
                                     <Checkbox.Android
                                         status={item.isCleared ? 'checked' : 'unchecked'}
+                                        disabled={statusBusy}
                                         onPress={() => runStatusToggle(() => toggleClearStatus(item.id, item.dueDate))}
                                         color={(theme.colors as any).success || theme.colors.primary}
                                     />
@@ -419,16 +424,6 @@ const styles = StyleSheet.create({
     },
     cardLeft: {
         flex: 1,
-    },
-    alertBadge: {
-        paddingHorizontal: 8,
-        paddingVertical: 2,
-        borderRadius: 4,
-    },
-    alertText: {
-        fontSize: 10,
-        fontWeight: 'bold',
-        textTransform: 'uppercase',
     },
     cardRight: {
         alignItems: 'flex-end',

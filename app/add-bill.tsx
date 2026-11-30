@@ -135,9 +135,11 @@ export default function AddBillScreen() {
                             <View style={styles.switchRow}>
                                 <Text variant="bodyLarge">Is Paid</Text>
                                 <Switch
-                                    value={form.isPaid}
+                                    value={form.isPaid || form.isCleared}
                                     disabled={form.busy}
-                                    onValueChange={form.setIsPaid}
+                                    onValueChange={form.changeIsPaid}
+                                    accessibilityLabel="Is Paid"
+                                    accessibilityHint={form.paidLockedReason}
                                     trackColor={{ false: '#767577', true: theme.colors.primary }}
                                     thumbColor={Platform.OS === 'ios' ? undefined : '#f4f3f4'}
                                 />
@@ -147,10 +149,10 @@ export default function AddBillScreen() {
                                 <Checkbox.Android
                                     status={form.isCleared ? 'checked' : 'unchecked'}
                                     disabled={form.busy}
-                                    onPress={() => form.setIsCleared(!form.isCleared)}
+                                    onPress={() => form.changeIsCleared(!form.isCleared)}
                                     color={theme.colors.primary}
                                 />
-                                <TouchableOpacity disabled={form.busy} onPress={() => form.setIsCleared(!form.isCleared)}>
+                                <TouchableOpacity disabled={form.busy} onPress={() => form.changeIsCleared(!form.isCleared)}>
                                     <Text variant="bodyLarge">Payment Cleared</Text>
                                 </TouchableOpacity>
                             </View>

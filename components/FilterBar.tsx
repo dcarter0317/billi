@@ -5,6 +5,15 @@ import { MONTHS } from '../utils/date';
 import { CATEGORIES } from '../constants/categories';
 import { sharedStyles } from '../constants/sharedStyles';
 import type { BillFilters } from '../hooks/useBillFilters';
+import { BILL_STATUS_FILTERS, BillStatusFilter } from '../types';
+
+const STATUS_FILTER_LABELS: Record<BillStatusFilter, string> = {
+    all: 'All Status',
+    overdue: 'Overdue',
+    dueSoon: 'Due soon',
+    upcoming: 'Upcoming',
+    paid: 'Paid',
+};
 
 interface FilterBarProps {
     /** The filter state object returned by useBillFilters() */
@@ -184,7 +193,7 @@ export default function FilterBar({
 
             {showStatusFilter && (
                 <ScrollView horizontal showsHorizontalScrollIndicator={false} style={sharedStyles.filterScroll}>
-                    {(['all', 'paid', 'unpaid'] as const).map((status) => (
+                    {BILL_STATUS_FILTERS.map((status) => (
                         <TouchableOpacity
                             key={status}
                             onPress={() => setStatusFilter(status)}
@@ -200,7 +209,7 @@ export default function FilterBar({
                                     { color: statusFilter === status ? theme.colors.onPrimaryContainer : theme.colors.onSurfaceVariant }
                                 ]}
                             >
-                                {status === 'all' ? 'All Status' : status}
+                                {STATUS_FILTER_LABELS[status]}
                             </Text>
                         </TouchableOpacity>
                     ))}
