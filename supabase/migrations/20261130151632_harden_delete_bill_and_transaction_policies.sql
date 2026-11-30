@@ -41,15 +41,7 @@ as $function$
 $function$;
 
 -- 3. transactions: a payment may only point at a bill the same user owns.
---    Production had 0 cross owner links when this was written (checked 2026-11-30); the update is a safety net.
-update public.transactions t
-set bill_id = null
-where t.bill_id is not null
-  and not exists (
-    select 1 from public.bills b
-    where b.id = t.bill_id and b.user_id = t.user_id
-  );
-
+--    Production had 0 cross owner links when this was written (checked 2026-11-30).
 drop policy "Users can insert own transactions" on public.transactions;
 create policy "Users can insert own transactions" on public.transactions
   for insert to public
@@ -73,4 +65,14 @@ create policy "Users can update own transactions" on public.transactions
       where b.id = transactions.bill_id
         and b.user_id = public.requesting_user_id()
     ))
+  );
+
+-- Clear any cross owner links last, after the policy changes have waited for in flight inserts,
+-- so a link committed during the migration cannot be missed. A safety net: expected to change 0 rows.
+update public.transactions t
+set bill_id = null
+where t.bill_id is not null
+  and not exists (
+    select 1 from public.bills b
+    where b.id = t.bill_id and b.user_id = t.user_id
   );
