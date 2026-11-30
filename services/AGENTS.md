@@ -34,6 +34,6 @@ Centralized setup and configuration for external services: Clerk for authenticat
 
 ## Related specs
 
-(None yet)
+- [0004 Database SQL under version control](../docs/specs/0004-database-sql-version-control.md): the database schema, migrations and `db:*` workflow live in `supabase/` (see `supabase/README.md`), not in this folder
 
 _Drafted by /audit from the repo, worth a quick human pass. Edit freely: once a line stops matching this draft, later runs treat it as curated and will flag rather than overwrite it._

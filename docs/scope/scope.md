@@ -70,11 +70,11 @@ Spec 0002 adds a `delete_bill` database function, but the repo ignores `*.sql`, 
 **Done when:** every database function and table change is kept in the repo and can be replayed on a fresh project.
 
 - [x] `/architect` Where database SQL lives (spec follow up from 0002) [0004](../specs/0004-database-sql-version-control.md)
-- [ ] Build it: `/develop` Database SQL under version control
+- [x] Build it: `/develop` Database SQL under version control
   - [x] CLI setup (exact pinned CLI, `supabase init`, Postgres 17, gitignore exceptions) — AC-4, AC-5
-  - [ ] Baseline from production (backups, history repair, `db pull`, local replay, inventory match, drift allowlist) — AC-1, AC-2, AC-3
-  - [ ] Seed data and RLS isolation check — AC-6
-  - [ ] Scripts and guards (`db-drift.mjs`, seven `db:*` scripts, history guard proof) and `supabase/README.md` — AC-5, AC-7, AC-8
+  - [x] Baseline from production (backups, history repair, `db pull`, local replay, inventory match, drift allowlist) — AC-1, AC-2, AC-3
+  - [x] Seed data and RLS isolation check — AC-6
+  - [x] Scripts and guards (`db-drift.mjs`, seven `db:*` scripts, history guard proof) and `supabase/README.md` — AC-5, AC-7, AC-8
 - [ ] Verify it: `/check verify` database rebuilds from the repo and drift is caught
 
 **Deferred** (from spec 0004, blocks nothing):

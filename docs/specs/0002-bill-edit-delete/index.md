@@ -106,7 +106,7 @@ If the bill is not found (or row level security hides it), the whole function ro
 
 **Security model**: Only the signed in owner can delete or edit their bills and transactions, enforced by the existing row level security through the Clerk JWT. The function is `SECURITY INVOKER`, so it adds no access. No compliance scope beyond the existing personal finance data.
 
-**Configuration required**: none. `delete_bill` is already live in production (applied by hand in the SQL editor). Once spec [0004](../0004-database-sql-version-control.md) is built, its baseline migration in `supabase/migrations/` is the record of the function; until then, this spec is.
+**Configuration required**: none. `delete_bill` is already live in production (applied by hand in the SQL editor). Spec [0004](../0004-database-sql-version-control.md)'s baseline migration in `supabase/migrations/` is the record of the function (hardened by a later migration that locks the bill row).
 
 **Critical test scenarios** (each maps to an acceptance criterion in ## Requirements):
 - Happy path: delete a bill with 3 payment records, choose *keep history*, the bill is gone and the 3 records still show in History, verifies **AC-1, AC-3, AC-5**
