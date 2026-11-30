@@ -1,5 +1,5 @@
 import { useState, useMemo, useEffect } from 'react';
-import { useLocalSearchParams } from 'expo-router';
+import { useLocalSearchParams, useRouter } from 'expo-router';
 import { usePreferences } from '../context/UserPreferencesContext';
 import { getPayPeriodInterval } from '../utils/date';
 import { FilterPeriod, BillStatusFilter, parseBillStatusFilter } from '../types';
@@ -21,6 +21,7 @@ export function useBillFilters(defaultPeriod: FilterPeriod = 'all') {
     // The Home overdue row opens the Bills tab with `status=overdue`; `at` changes on every tap so a
     // repeat tap applies the filter again. An unknown value falls back to All.
     const params = useLocalSearchParams<{ status?: string; at?: string }>();
+    const router = useRouter();
     const [statusFilter, setStatusFilter] = useState<BillStatusFilter>(() => parseBillStatusFilter(params.status));
     useEffect(() => {
         if (params.status === undefined) return;
@@ -30,6 +31,8 @@ export function useBillFilters(defaultPeriod: FilterPeriod = 'all') {
         setSelectedMonth(-1);
         setSelectedCategory('All');
         setSearchQuery('');
+        // Applied once: clear the params so a remount or a later visit does not reset what the user chose next
+        router.setParams({ status: undefined, at: undefined });
     }, [params.status, params.at]);
 
     const intervals = useMemo(() => ({

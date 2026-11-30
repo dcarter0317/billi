@@ -131,7 +131,7 @@ export default function BillsScreen() {
 
     const paidTotal = useMemo(() => {
         return filteredBills
-            .filter(b => b.isPaid)
+            .filter(b => b.isPaid || b.isCleared)
             .reduce((sum, b) => sum + parseFloat(b.amount || '0'), 0)
             .toFixed(2);
     }, [filteredBills]);

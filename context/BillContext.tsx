@@ -76,7 +76,8 @@ interface BillContextType {
     /** Bumps whenever payment records change, so screens that show them can refetch. */
     transactionsVersion: number;
     error: string | null;
-    addBill: (bill: Omit<Bill, 'id'>) => Promise<void>;
+    /** Returns the created bill, or null when the add failed (the error is on `error`). */
+    addBill: (bill: Omit<Bill, 'id'>) => Promise<Bill | null>;
     updateBill: (id: string, updates: Partial<Bill>) => Promise<void>;
     deleteBill: (id: string, options: DeleteBillOptions) => Promise<void>;
     toggleBillStatus: (id: string, providedDueDate?: string) => Promise<void>;
@@ -89,6 +90,8 @@ interface BillContextType {
     recordTransaction: (bill: Bill, type: 'PAID' | 'CLEARED', options?: RecordTransactionOptions) => Promise<RecordedTransaction | null>;
     /** Puts a record made by recordTransaction back as it was (best effort, never throws). */
     revertRecord: (record: RecordedTransaction | null) => Promise<void>;
+    /** Turns today's CLEARED record for a bill back into PAID (an edit unchecked Cleared). Returns what it changed, or null if there was none. */
+    demoteClearedRecord: (billId: string) => Promise<RecordedTransaction | null>;
 }
 
 const BillContext = createContext<BillContextType | undefined>(undefined);
@@ -330,6 +333,34 @@ export function BillProvider({ children }: { children: ReactNode }) {
         }
     };
 
+    // Unchecking Cleared: today's CLEARED record goes back to PAID so a later undo can find it.
+    // A CLEARED record from an earlier day is left alone. Throws if it could not be changed.
+    const demoteClearedRecord = async (billId: string): Promise<RecordedTransaction | null> => {
+        if (!isSignedIn || !user) return null;
+        await waitForInitialization();
+        const { data, error } = await supabase
+            .from('transactions')
+            .select('id, settlement_type, amount, transaction_date')
+            .eq('bill_id', billId)
+            .eq('settlement_type', 'CLEARED')
+            .gte('transaction_date', startOfLocalDay())
+            .limit(1);
+        if (error) throw error;
+        const row = data?.[0];
+        if (!row) return null;
+        const { error: updateError } = await supabase
+            .from('transactions')
+            .update({ settlement_type: 'PAID' })
+            .eq('id', row.id);
+        if (updateError) throw updateError;
+        setTransactionsVersion(v => v + 1);
+        return {
+            id: row.id,
+            created: false,
+            previous: { settlement_type: row.settlement_type, amount: row.amount, transaction_date: row.transaction_date },
+        };
+    };
+
     // Puts a payment record back the way it was (delete one we created, restore one we changed).
     // Best effort: it runs after a failure, so it must never throw over the original error.
     const revertRecord = async (record: RecordedTransaction | null) => {
@@ -355,7 +386,7 @@ export function BillProvider({ children }: { children: ReactNode }) {
         refreshBills();
     }, [isLoaded, isSignedIn, user?.id]);
 
-    const addBill = async (bill: Omit<Bill, 'id'>) => {
+    const addBill = async (bill: Omit<Bill, 'id'>): Promise<Bill | null> => {
         setLoading(true);
         setError(null);
 
@@ -391,17 +422,21 @@ export function BillProvider({ children }: { children: ReactNode }) {
                     // Replace temp bill with real one from DB
                     const realBill = mapDbBillToLocal(data);
                     setBillsState(prev => prev.map(b => b.id === tempId ? realBill : b));
+                    return realBill;
                 }
-            } else {
-                const updatedBills = bills.map(b => b.id === tempId ? { ...b, id: Math.random().toString(36).substr(2, 9) } : b);
-                setBillsState(updatedBills);
-                await saveBillsToStorage(updatedBills);
+                return null;
             }
+            const newId = Math.random().toString(36).substr(2, 9);
+            const updatedBills = bills.map(b => b.id === tempId ? { ...b, id: newId } : b);
+            setBillsState(updatedBills);
+            await saveBillsToStorage(updatedBills);
+            return { ...optimisticBill, id: newId };
         } catch (err: any) {
             console.error('Error adding bill:', err);
             setError(err.message || 'Failed to add bill.');
             // Rollback optimistic update
             setBillsState(prev => prev.filter(b => b.id !== tempId));
+            return null;
         } finally {
             setLoading(false);
         }
@@ -666,29 +701,24 @@ export function BillProvider({ children }: { children: ReactNode }) {
         }
 
         // Uncheck Cleared: the bill stays Paid, and today's CLEARED record goes back to PAID so a later
-        // undo can find it. A CLEARED record from an earlier day is left alone.
-        let clearedRowId: string | null = null;
-        if (isSignedIn && user) clearedRowId = await findTodaysRecord(id, 'CLEARED');
+        // undo can find it. A CLEARED record from an earlier day is left alone. A legacy bill (Cleared on,
+        // Paid off) becomes Paid here, so it also gets the Paid steps: a PAID record and an installment.
+        const legacy = !bill.isPaid;
+        const updates: Partial<Bill> = { isPaid: true, isCleared: false, clearedDate: '' };
+        if (legacy && bill.occurrence === 'Installments') {
+            const currentPaid = bill.paidInstallments || 0;
+            const total = bill.totalInstallments || Infinity;
+            if (currentPaid < total) updates.paidInstallments = currentPaid + 1;
+        }
 
-        await updateBill(id, { isPaid: true, isCleared: false, clearedDate: '' });
-
-        if (clearedRowId) {
-            try {
-                await waitForInitialization();
-                const { error } = await supabase
-                    .from('transactions')
-                    .update({ settlement_type: 'PAID' })
-                    .eq('id', clearedRowId);
-                if (error) throw error;
-                setTransactionsVersion(v => v + 1);
-            } catch (err) {
-                try {
-                    await updateBill(id, { isPaid: bill.isPaid, isCleared: true, clearedDate: bill.clearedDate ?? '' });
-                } catch (restoreError) {
-                    console.error('Could not put the bill back to Cleared after a failed update:', restoreError);
-                }
-                throw err;
-            }
+        // Record first: if it fails nothing has changed yet. If the bill update then fails, the record is put back.
+        let record = await demoteClearedRecord(id);
+        if (!record && legacy) record = await recordTransaction(bill, 'PAID');
+        try {
+            await updateBill(id, updates);
+        } catch (err) {
+            await revertRecord(record);
+            throw err;
         }
     };
 
@@ -763,6 +793,7 @@ export function BillProvider({ children }: { children: ReactNode }) {
             deletePaymentRecord,
             recordTransaction,
             revertRecord,
+            demoteClearedRecord,
         }}>
             {children}
         </BillContext.Provider>
