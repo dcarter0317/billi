@@ -20,7 +20,8 @@ This area manages the app's global state via React Context providers and handles
 - **TypeScript strict types**: interface definitions for DB rows (DbBill, SupabaseProfile) separate from frontend types
 - **Error handling**: context methods throw; callers handle catch
 - **Bill amounts stored as strings**: amounts are numeric strings in Supabase (not JS numbers) to avoid floating point issues
-- **Transaction recording**: every pay/clear action triggers a transaction insert; deletion is separate
+- **Transaction recording**: every pay/clear action writes a payment record, one per bill per local day (a second action the same day upgrades that row). `recordTransaction` returns a `RecordedTransaction` (the row id, whether it was created, and its previous values) so a later failure can put it back with `revertRecord`; it returns null when signed out, because signed out use keeps no records
+- **Bill and record agree** (spec 0003): paying saves the record first, then updates the bill, and reverts the record if the bill update fails; undo updates the bill, then removes today's PAID record, and restores the bill if that fails; checking Cleared on an unpaid bill runs the Paid steps first; unchecking Cleared turns today's CLEARED record back into PAID (`demoteClearedRecord`)
 
 ## Gotchas
 
@@ -28,6 +29,9 @@ This area manages the app's global state via React Context providers and handles
 - **Pay period logic is spread**: UserPreferencesContext stores config, but interval calculations live in `utils/date.ts`; changes to recurrence rules require updates in both
 - **Bill deletion goes through one database function**: `deleteBill(id, { keepHistory })` calls the `delete_bill` RPC (SECURITY INVOKER; a `P0002` "not found" counts as success). Keep history detaches payment records (bill_id becomes empty, saved title, amount and category stay); the other choice deletes them. The list updates first and rolls back to the same position on failure. No transaction is recorded for a delete; only paid/cleared actions create transactions
 - **`updateBill` throws**: it returns nothing on success, and throws `BillNotFoundError` when the bill is gone (zero rows updated or missing locally) after rolling back. Callers must catch. `hasLoaded` stays false until the first successful bills load, so screens must not show "no longer exists" before then
+- **Earlier day payments cannot be undone from the list switch**: undo only finds a PAID record from the user's local today and otherwise throws `EARLIER_PAYMENT_MESSAGE`. `PAID_LOCKED_MESSAGE` blocks turning Paid off while Cleared is on. Known limits (see the spec): a payment's record is not tied to its cycle, so paying then clearing on a later day can leave the first row, and two same day payments share one row; the fix is a record id column on bills (after spec 0004's baseline)
+- **Projected occurrences**: paying a future occurrence of a recurring bill first advances the bill, then runs the pay step with the advanced bill passed in (`realized`), because the state closure still holds the old one; a failure restores the old date and flags
+- **`addBill` throws**: it returns the created bill, and after a failure it rolls back the optimistic bill and throws, so the form shows the error. A bill added as Paid or Cleared gets its record from `useBillForm`, and `updateBill` accepts a `knownBill` for a bill the current render has not seen yet. `deleteBill` also requires sign in and throws when signed out
 - **Token provider timing**: JWT token is set in an effect after session exists; early Supabase calls before this effect runs will fail
 - **Upsert on profile update**: updateUser calls upsert (not insert), so new Supabase profiles are created on first update if they don't exist
 - **Account deletion order**: transactions are deleted first (FK dependency), then bills, then profile; all in one try-catch
@@ -35,5 +39,6 @@ This area manages the app's global state via React Context providers and handles
 ## Related specs
 
 - [0002 Bill editing and deletion](../docs/specs/0002-bill-edit-delete/index.md)
+- [0003 Bill status management](../docs/specs/0003-bill-status-management/index.md)
 
 _Drafted by /audit from the repo, worth a quick human pass. Edit freely: once a line stops matching this draft, later runs treat it as curated and will flag rather than overwrite it._

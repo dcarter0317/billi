@@ -59,6 +59,7 @@ Stored in `docs/specs/`. Format: `docs/specs/NNNN-title.md`.
 - **File-based routing** with Expo Router: app directory structure maps to routes
 - **Theme system**: dark and light themes defined in constants; theme switching managed in UserPreferencesContext
 - **Clerk JWT injection** into Supabase requests via custom fetch wrapper for secure database access
+- **Bill status is derived** from the Paid and Cleared flags, the due date and the reminder days by `utils/billStatus.ts`; never store it or re-derive it in a screen (see utils/AGENTS.md)
 - **Database changes** live in `supabase/migrations/` as CLI migrations, never only in the Supabase editor (see supabase/AGENTS.md)
 - **Android builds need JDK 17 to 21**: `npm run android` runs Gradle 8.14, which fails on Java 25 ("Unsupported class file major version 69"); set `JAVA_HOME` to a 21 JDK for the build
 

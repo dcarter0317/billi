@@ -11,6 +11,7 @@ Utility functions for date calculations, pay period logic, and currency formatti
 | `date.ts` | Pay period calculations, bill recurrence (8 types), interval detection, date parsing/formatting |
 | `currency.ts` | Currency symbol lookup (USD/EUR), amount formatting |
 | `validation.ts` | Field and form validators for bills; each returns `{ isValid, error?, hint? }` |
+| `billStatus.ts` | The one bill status rule (`getBillStatus`: overdue, due soon, upcoming, paid, cleared), the status labels and icons, and the status colors |
 | `billForm.ts` | Bill form types and constants (`OCCURRENCES`, `WEEKDAYS`), due date and installment end date helpers, payload builder |
 
 ## Conventions
@@ -20,6 +21,7 @@ Utility functions for date calculations, pay period logic, and currency formatti
 - **Bill recurrence types**: 9 occurrence strings match Bill.occurrence exactly, capitalized as shown: 'One Time', 'Every Month', 'Every Week', 'Twice a Week', 'Twice a Month', 'Every Other Week', 'Every Quarter', 'Every Year', 'Installments'
 - **Pay period values**: a separate set, stored lowercase in preferences: 'weekly', 'bi-weekly', 'monthly', 'semi-monthly'. `getPayPeriodInterval` lowercases its input before matching, so keep new values lowercase
 - **Duplication**: pay period logic exists in both UserPreferencesContext (config store) and date.ts (calculations); changes require updates in both
+- **Bill status is derived, never stored** (spec 0003): call `getBillStatus(bill, upcomingReminderDays, today)` instead of comparing dates in a component. It compares on the device's local midnight; Cleared wins over Paid, and a legacy Cleared bill with Paid off shows Cleared. Pass the date from `hooks/useLocalDay` into memos so they recompute at midnight. The old `getBillAlertStatus` and `getBillStatusColor` in `date.ts` are gone
 - **No timezone handling**: all dates are naive (local time); no UTC conversion
 - **Validation results**: validators return a result object instead of throwing; `hooks/useBillForm.ts` debounces them per field and runs `validateBillForm` on save
 - **Occurrence list lives in `billForm.ts`**: `Occurrence` is derived from the `Bill['occurrence']` union in `context/BillContext.tsx`, so a new occurrence type needs three edits: add it to that union first, then to `OCCURRENCES` in `billForm.ts`, then update the `date.ts` recurrence logic (and the 9 type list above)
@@ -35,6 +37,6 @@ Utility functions for date calculations, pay period logic, and currency formatti
 
 ## Related specs
 
-(None yet)
+- [0003 Bill status management](../docs/specs/0003-bill-status-management/index.md)
 
 _Drafted by /audit from the repo, worth a quick human pass. Edit freely: once a line stops matching this draft, later runs treat it as curated and will flag rather than overwrite it._
