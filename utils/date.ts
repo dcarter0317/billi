@@ -43,6 +43,23 @@ export const parseDate = (date: any): Date => {
     return new Date();
 };
 
+/** Reads a browser date input value (YYYY-MM-DD) as a local date, or null when empty or invalid. Never uses new Date(string), which reads UTC. */
+export const parseDateInput = (value: string): Date | null => {
+    const match = /^(\d{4,6})-(\d{2})-(\d{2})$/.exec(value);
+    if (!match) return null;
+    const [year, month, day] = [Number(match[1]), Number(match[2]), Number(match[3])];
+    const date = new Date(2000, 0, 1);
+    date.setFullYear(year, month - 1, day);
+    if (isNaN(date.getTime()) || date.getFullYear() !== year || date.getMonth() !== month - 1 || date.getDate() !== day) return null;
+    return date;
+};
+
+/** A local date as a browser date input value (YYYY-MM-DD). */
+export const toDateInputValue = (date: Date): string => {
+    if (!date || isNaN(date.getTime())) return '';
+    return `${String(date.getFullYear()).padStart(4, '0')}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
+};
+
 export const formatDate = (date: Date): string => {
     if (!date || isNaN(date.getTime())) return '';
     const month = String(date.getMonth() + 1).padStart(2, '0');

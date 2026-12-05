@@ -98,6 +98,7 @@ export function describeRecurrence(occurrence: string, dueDays: number[], nextDu
     const required = getRequiredDayCount(occurrence);
     const days = [...dueDays].sort((a, b) => a - b);
     if (occurrence === 'Installments') return '';
+    if (occurrence === 'One Time') return `Due once on ${formatDate(nextDue)}.`;
     if (days.length === 0 || (required !== null && days.length < required)) {
         return 'Pick the days to see when this repeats.';
     }
@@ -105,7 +106,6 @@ export function describeRecurrence(occurrence: string, dueDays: number[], nextDu
     const monthDays = joinWords(days.map(d => `${d}${getOrdinalSuffix(d)}`));
     const next = ` Next due ${formatDate(nextDue)}.`;
     switch (occurrence) {
-        case 'One Time': return `Due once on the ${monthDays}.`;
         case 'Every Week': return `Repeats every week on ${weekdays}.${next}`;
         case 'Every Other Week': return `Repeats every other week on ${weekdays}.${next}`;
         case 'Twice a Week': return `Repeats every week on ${weekdays}.${next}`;
@@ -134,7 +134,7 @@ export function calculateNextDueDate(days: number[], occurrence: string): Date {
     } else if (occurrence === 'Installments') {
         // Bill lifecycle advances the date when the bill is paid
         next.setDate(sorted[0]);
-    } else if (occurrence.includes('Month') || occurrence === 'One Time' || occurrence === 'Every Quarter' || occurrence === 'Every Year') {
+    } else if (occurrence.includes('Month') || occurrence === 'Every Quarter' || occurrence === 'Every Year') {
         // Earliest chosen day still ahead (today counts), else the first chosen day next month.
         // Days past the end of a short month clamp to its last day.
         const at = (monthOffset: number, day: number): Date => {
@@ -195,7 +195,8 @@ export function buildBillPayload(v: BillFormValues, isEdit: boolean): Omit<Bill,
         isPaid: v.isPaid,
         isCleared: v.isCleared,
         occurrence: v.occurrence,
-        dueDays: [...v.dueDays].sort((a, b) => a - b),
+        // A One Time bill's date is the only copy of its due date, so no days are kept
+        dueDays: v.occurrence === 'One Time' ? [] : [...v.dueDays].sort((a, b) => a - b),
         notes: v.notes,
         totalInstallments: isInstallments ? parseInt(v.totalInstallments) || 0 : undefined,
         paidInstallments: isInstallments ? parseInt(v.paidInstallments) || 0 : (isEdit ? undefined : 0),
