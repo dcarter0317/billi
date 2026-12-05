@@ -8,7 +8,7 @@ Utility functions for date calculations, pay period logic, and currency formatti
 
 | File | Owns |
 |---|---|
-| `date.ts` | Pay period calculations, bill recurrence (9 types), interval detection, date parsing/formatting |
+| `date.ts` | Pay period calculations, bill recurrence (9 types), interval detection, date parsing/formatting, browser date input helpers (`parseDateInput` reads YYYY-MM-DD as a local date, never `new Date(string)`) |
 | `currency.ts` | Currency symbol lookup (USD/EUR), amount formatting |
 | `validation.ts` | Field and form validators for bills; each returns `{ isValid, error?, hint? }` |
 | `billStatus.ts` | The one bill status rule (`getBillStatus`: overdue, due soon, upcoming, paid, cleared), the status labels and icons, and the status colors |
@@ -18,7 +18,7 @@ Utility functions for date calculations, pay period logic, and currency formatti
 
 - **Date format**: MM-DD-YYYY string for all storage and comparisons (not ISO 8601)
 - **Pay period math** (spec 0005): `getPayPeriodInterval(start, occurrence, offset, semiMonthlyDays, today)` counts from the saved start to `today` (pass `useLocalDay()`), so offset 0 is the period containing today, -1 the one before, 1 the one after. Periods never overlap or leave a gap. Semi-monthly periods run from one pay day to the day before the next, with short months clamped; an invalid pair (day 2 not after day 1) falls back to the start date. `PAY_PERIOD_OPTIONS` in `date.ts` holds the values, labels and descriptions
-- **Day rules** (spec 0005): `OCCURRENCE_INFO` gives each occurrence its picker hint and exact day count (1 day: Every Week, Every Other Week, Every Month, Every Quarter, Every Year; 2 days: Twice a Week, Twice a Month; One Time and Installments free). `toggleDueDay` applies it only when the user edits days, so a bill saved with extra days is left alone. `validateRecurrence` rejects too few days, never too many, and only once the user has edited the days (`daysEdited`). `toggleDueDay` returns days in pick order so the earliest pick is dropped; `buildBillPayload` sorts them for saving. A loaded bill keeps its saved due date until the user changes the days or the occurrence; One Time uses the same next matching day rule as monthly types
+- **Day rules** (spec 0005): `OCCURRENCE_INFO` gives each occurrence its picker hint and exact day count (1 day: Every Week, Every Other Week, Every Month, Every Quarter, Every Year; 2 days: Twice a Week, Twice a Month; One Time and Installments free). `toggleDueDay` applies it only when the user edits days, so a bill saved with extra days is left alone. `validateRecurrence` rejects too few days, never too many, and only once the user has edited the days (`daysEdited`). `toggleDueDay` returns days in pick order so the earliest pick is dropped; `buildBillPayload` sorts them for saving. A loaded bill keeps its saved due date until the user changes the days or the occurrence; One Time is the exception (spec 0006): the user picks its exact date, which is saved as is, `buildBillPayload` writes `dueDays` as `[]` for it, `describeRecurrence` reads "Due once on MM-DD-YYYY." from the date, and the recurrence change warning ignores days for it
 - **Bill recurrence types**: 9 occurrence strings match Bill.occurrence exactly, capitalized as shown: 'One Time', 'Every Month', 'Every Week', 'Twice a Week', 'Twice a Month', 'Every Other Week', 'Every Quarter', 'Every Year', 'Installments'
 - **Pay period values**: a separate set, stored lowercase in preferences: 'weekly', 'bi-weekly', 'monthly', 'semi-monthly'. `getPayPeriodInterval` lowercases its input before matching, so keep new values lowercase
 - **Duplication**: pay period logic exists in both UserPreferencesContext (config store) and date.ts (calculations); changes require updates in both
@@ -39,6 +39,7 @@ Utility functions for date calculations, pay period logic, and currency formatti
 ## Related specs
 
 - [0003 Bill status management](../docs/specs/0003-bill-status-management/index.md)
+- [0006 One Time bill due date](../docs/specs/0006-one-time-bill-due-date/index.md): `DatePickerModal` has a web branch using the browser date input
 - [0005 Pay period recurrence clarity](../docs/specs/0005-pay-period-recurrence-clarity/index.md)
 
 _Drafted by /audit from the repo, worth a quick human pass. Edit freely: once a line stops matching this draft, later runs treat it as curated and will flag rather than overwrite it._

@@ -25,7 +25,7 @@
 | 9     | Database SQL under version control   |               | in-progress |
 | 10    | Honest add bill saves                | Slice 1       | planned     |
 | 11    | Delete single payment records        | Slice 1       | planned     |
-| 12    | One Time bill due date               | Slice 1       | planned     |
+| 12    | One Time bill due date               | Slice 1       | in-progress |
 | 13    | Month for quarterly and yearly bills | Slice 1       | planned     |
 
 ## Foundation
@@ -105,12 +105,18 @@ The PRD marks deleting one payment record as done, but no screen calls it. Orpha
 
 - [ ] `/architect` Surface payment record delete, or correct the PRD (spec follow up from 0002)
 
-### 12. One Time bill due date · planned (from spec 0005)
+### 12. One Time bill due date · in-progress (from spec 0005)
 
-A One Time bill shows a Due Day picker but no date picker, and its due date comes out as today. Verify this in the app first.
+A One Time bill shows a Due Day picker but no date picker. Its due date was always today, and since PR #12 it is the next time the chosen day comes around, so the user still cannot pick a month, a year or a past date. The date picker also renders nothing on web.
 **Done when:** a One Time bill lets the user pick its real due date.
 
-- [ ] `/architect` How a One Time bill picks its date (or a small fix if verify confirms the bug)
+- [x] Design: `/architect` How a One Time bill picks its date [0006](../specs/0006-one-time-bill-due-date/index.md)
+- [ ] Build it: `/develop` One Time bill due date (code in `components/bill-form/DatePickerModal.tsx`, `hooks/useBillForm.ts`, `utils/billForm.ts`)
+  - [x] Date field and picker on phones, save as picked, existing bills and occurrence switching — AC-1, AC-2, AC-3, AC-5, AC-6, AC-8
+  - [x] "Due once on MM-DD-YYYY" summary line and invalid date check — AC-2, AC-4
+  - [x] Web date input in `DatePickerModal` (also fixes installment start date on web) — AC-7
+  - [ ] Accessibility pass, `utils/AGENTS.md`, regression check on the other eight types — AC-9
+- [ ] Verify it: `/check verify` a One Time bill keeps the exact date, on a phone and on web
 
 ### 13. Month for quarterly and yearly bills · planned (from spec 0005)
 

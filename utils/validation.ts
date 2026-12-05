@@ -87,7 +87,7 @@ export function validateDueDate(
   dueDate: Date,
   isNew: boolean
 ): ValidationResult {
-  if (!dueDate) {
+  if (!dueDate || isNaN(dueDate.getTime())) {
     return {
       isValid: false,
       error: 'Due date is required',
