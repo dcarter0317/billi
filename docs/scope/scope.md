@@ -1,4 +1,4 @@
-l# Billi Scope
+# Billi Scope
 
 **Product:** Personal finance app for bill management, budgeting, and expense tracking across mobile and web.
 

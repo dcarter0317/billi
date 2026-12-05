@@ -69,6 +69,7 @@ export function getDayPickerHint(occurrence: string): string {
 /**
  * Toggles a due day, enforcing how many days each occurrence needs. A 1 day type always becomes just the
  * tapped day. A 2 day type drops the earliest pick when a third is chosen. Other types toggle freely.
+ * Returns the days in pick order; sort a copy to display or save them.
  * Only called when the user edits the days, so a saved bill with extra days is left alone until then.
  */
 export function toggleDueDay(dueDays: number[], day: number, occurrence: string): number[] {
@@ -80,11 +81,11 @@ export function toggleDueDay(dueDays: number[], day: number, occurrence: string)
     } else {
         next.push(day);
         if (count === 2) {
-            // The list is kept sorted, so the earliest pick is the lowest day, as before this change
+            // The list keeps pick order, so the first item is the earliest pick
             while (next.length > 2) next.shift();
         }
     }
-    return next.sort((a, b) => a - b);
+    return next;
 }
 
 const joinWords = (parts: string[]): string =>
@@ -133,7 +134,7 @@ export function calculateNextDueDate(days: number[], occurrence: string): Date {
     } else if (occurrence === 'Installments') {
         // Bill lifecycle advances the date when the bill is paid
         next.setDate(sorted[0]);
-    } else if (occurrence.includes('Month') || occurrence === 'Every Quarter' || occurrence === 'Every Year') {
+    } else if (occurrence.includes('Month') || occurrence === 'One Time' || occurrence === 'Every Quarter' || occurrence === 'Every Year') {
         // Earliest chosen day still ahead (today counts), else the first chosen day next month.
         // Days past the end of a short month clamp to its last day.
         const at = (monthOffset: number, day: number): Date => {
@@ -194,7 +195,7 @@ export function buildBillPayload(v: BillFormValues, isEdit: boolean): Omit<Bill,
         isPaid: v.isPaid,
         isCleared: v.isCleared,
         occurrence: v.occurrence,
-        dueDays: v.dueDays,
+        dueDays: [...v.dueDays].sort((a, b) => a - b),
         notes: v.notes,
         totalInstallments: isInstallments ? parseInt(v.totalInstallments) || 0 : undefined,
         paidInstallments: isInstallments ? parseInt(v.paidInstallments) || 0 : (isEdit ? undefined : 0),

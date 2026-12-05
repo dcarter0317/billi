@@ -143,7 +143,7 @@ export default function PayPeriodSettings() {
                         titleStyle={{ fontSize: 16 }}
                         description={selectedOption ? `${selectedOption.label}. ${selectedOption.description}` : preferences.payPeriodOccurrence}
                         descriptionStyle={{ color: theme.colors.primary }}
-                        descriptionNumberOfLines={2}
+                        descriptionNumberOfLines={0}
                         onPress={() => setFrequencyMenuVisible(true)}
                         accessibilityLabel={`Occurrence. ${selectedOption ? `${selectedOption.label}. ${selectedOption.description}` : ''}`}
                         right={props => <List.Icon {...props} icon="chevron-right" />}

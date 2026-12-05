@@ -36,7 +36,7 @@ export default function AddBillScreen() {
     const { occurrence, fieldErrors, fieldHints } = form;
     const weekly = isWeekly(occurrence);
     const dueDaysLabel = form.dueDays.length > 0
-        ? form.dueDays.map(d => weekly ? WEEKDAYS[d] : d + getOrdinalSuffix(d)).join(', ')
+        ? [...form.dueDays].sort((a, b) => a - b).map(d => weekly ? WEEKDAYS[d] : d + getOrdinalSuffix(d)).join(', ')
         : 'Select days';
     const recurrenceSummary = describeRecurrence(occurrence, form.dueDays, form.date);
 

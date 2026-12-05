@@ -49,7 +49,7 @@ export function DayPickerModal({ visible, occurrence, dueDays, onChange, onClose
                                     ]}
                                     onPress={() => onChange(toggleDueDay(dueDays, value, occurrence))}
                                     accessibilityRole="button"
-                                    accessibilityLabel={weekly ? FULL_WEEKDAYS[value] : `${value}${getOrdinalSuffix(value)}`}
+                                    accessibilityLabel={`${weekly ? FULL_WEEKDAYS[value] : `${value}${getOrdinalSuffix(value)}`}. ${getDayPickerHint(occurrence)}`}
                                     accessibilityState={{ selected: isSelected }}
                                 >
                                     <Text style={{ color: isSelected ? theme.colors.onPrimaryContainer : theme.colors.onSurfaceVariant, fontWeight: isSelected ? '700' : '400' }}>

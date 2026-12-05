@@ -116,7 +116,8 @@ export function validateCategory(category: string): ValidationResult {
 
 export function validateRecurrence(
   occurrence: string,
-  dueDays: number[]
+  dueDays: number[],
+  daysEdited = true
 ): ValidationResult {
   if (!occurrence) {
     return {
@@ -134,7 +135,8 @@ export function validateRecurrence(
   }
 
   // A 2 day type needs both days. A bill saved with more days than needed still passes.
-  if (dueDays.length > 0 && dueDays.length < (getRequiredDayCount(occurrence) ?? 0)) {
+  // Only checked once the user edits the days, so a legacy bill with fewer days can still be saved as is.
+  if (daysEdited && dueDays.length > 0 && dueDays.length < (getRequiredDayCount(occurrence) ?? 0)) {
     return {
       isValid: false,
       error: `Pick 2 ${isWeekly(occurrence) ? 'weekdays' : 'days'} for ${occurrence}`,
@@ -240,7 +242,8 @@ interface BillFormData {
 
 export function validateBillForm(
   bill: BillFormData,
-  isNew: boolean
+  isNew: boolean,
+  daysEdited = true
 ): { isValid: boolean; errors: Record<string, string> } {
   const errors: Record<string, string> = {};
 
@@ -266,7 +269,8 @@ export function validateBillForm(
 
   const recurrenceValidation = validateRecurrence(
     bill.occurrence,
-    bill.dueDays
+    bill.dueDays,
+    daysEdited
   );
   if (!recurrenceValidation.isValid && recurrenceValidation.error) {
     errors.occurrence = recurrenceValidation.error;
