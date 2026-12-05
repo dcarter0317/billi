@@ -216,85 +216,80 @@ export const getBillOccurrencesInInterval = (bill: Bill, start: Date, end: Date)
         .map(t => new Date(t));
 };
 
-// Returns the start and end dates for a pay period based on user preferences
+export type PayPeriodValue = 'weekly' | 'bi-weekly' | 'monthly' | 'semi-monthly';
+
+// One place for the pay period values (stored lowercase in preferences), their labels and the plain
+// words shown under each option in Pay Period settings.
+export const PAY_PERIOD_OPTIONS: { value: PayPeriodValue; label: string; description: string }[] = [
+    { value: 'weekly', label: 'Weekly', description: 'Paid every week' },
+    { value: 'bi-weekly', label: 'Bi-Weekly', description: 'Paid every 2 weeks' },
+    { value: 'semi-monthly', label: 'Semi-monthly', description: 'Paid twice a month on two set days' },
+    { value: 'monthly', label: 'Monthly', description: 'Paid once a month' },
+];
+
+const DAY_MS = 24 * 60 * 60 * 1000;
+
+const midnight = (d: Date): Date => new Date(d.getFullYear(), d.getMonth(), d.getDate());
+
+// Whole days from a to b on the calendar (both at local midnight), safe across daylight saving changes
+const daysBetween = (a: Date, b: Date): number =>
+    Math.round((Date.UTC(b.getFullYear(), b.getMonth(), b.getDate()) - Date.UTC(a.getFullYear(), a.getMonth(), a.getDate())) / DAY_MS);
+
+// The given day of a month, or the last day of that month when it does not exist (the 31st in April).
+// `month` may be outside 0 to 11, the Date constructor rolls it into the right year.
+const clampedDay = (year: number, month: number, day: number): Date => {
+    const last = new Date(year, month + 1, 0).getDate();
+    return new Date(year, month, Math.min(day, last));
+};
+
+// Returns the start and end dates for a pay period based on user preferences.
+// offset 0 is the period that contains `today`, -1 the one before it, 1 the one after it. Periods are
+// counted forward or backward from the saved start, so they never overlap and never leave a gap.
 export function getPayPeriodInterval(
     payPeriodStart: string | number | Date,
     payPeriodOccurrence: string,
     offset: number = 0,
-    semiMonthlyDays?: number[]
+    semiMonthlyDays?: number[],
+    today: Date = new Date()
 ): { start: Date; end: Date } {
-    // payPeriodStart: the anchor date (string or Date)
-    // payPeriodOccurrence: 'Monthly', 'Bi-Weekly', 'Weekly', 'Semi-Monthly', etc.
-    // offset: -1 for last, 0 for current, 1 for next
-    // semiMonthlyDays: [1, 15] or similar, for semi-monthly periods
-
-    const anchor = parseDate(payPeriodStart);
+    const anchor = midnight(parseDate(payPeriodStart));
+    const now = midnight(today);
     const occurrence = payPeriodOccurrence.toLowerCase();
     let start: Date, end: Date;
 
-    if (occurrence === 'monthly') {
-        // Helper to get last day of a month
-        function daysInMonth(year: number, month: number) {
-            // month is 0-based
-            return new Date(year, month + 1, 0).getDate();
-        }
-        // Compute target year/month for start
-        const targetMonth = anchor.getMonth() + offset;
-        const targetYear = anchor.getFullYear() + Math.floor(targetMonth / 12);
-        const normalizedMonth = ((targetMonth % 12) + 12) % 12;
-        const startDay = Math.min(anchor.getDate(), daysInMonth(targetYear, normalizedMonth));
-        start = new Date(targetYear, normalizedMonth, startDay);
-
-        // Compute next month boundary for end
-        let nextMonth = normalizedMonth + 1;
-        let nextYear = targetYear;
-        if (nextMonth > 11) {
-            nextMonth = 0;
-            nextYear += 1;
-        }
-        const endDay = Math.min(anchor.getDate(), daysInMonth(nextYear, nextMonth));
-        end = new Date(nextYear, nextMonth, endDay);
-        end.setDate(end.getDate() - 1); // last day of period
-    } else if (occurrence === 'bi-weekly') {
-        // Each period is 14 days
-        start = new Date(anchor);
-        start.setDate(start.getDate() + offset * 14);
-        end = new Date(start);
-        end.setDate(start.getDate() + 13);
-    } else if (occurrence === 'weekly') {
-        start = new Date(anchor);
-        start.setDate(start.getDate() + offset * 7);
-        end = new Date(start);
-        end.setDate(start.getDate() + 6);
-    } else if (occurrence === 'semi-monthly' && semiMonthlyDays && semiMonthlyDays.length === 2) {
-        // e.g., [1, 15]
+    if (occurrence === 'weekly' || occurrence === 'bi-weekly') {
+        const length = occurrence === 'weekly' ? 7 : 14;
+        const index = Math.floor(daysBetween(anchor, now) / length) + offset;
+        start = new Date(anchor.getFullYear(), anchor.getMonth(), anchor.getDate() + index * length);
+        end = new Date(start.getFullYear(), start.getMonth(), start.getDate() + length - 1);
+    } else if (occurrence === 'monthly') {
+        const anchorDay = anchor.getDate();
+        // Period n starts on the anchor day of month (anchor month + n), clamped for short months
+        const startOf = (n: number) => clampedDay(anchor.getFullYear(), anchor.getMonth() + n, anchorDay);
+        let n = (now.getFullYear() - anchor.getFullYear()) * 12 + (now.getMonth() - anchor.getMonth());
+        if (now < startOf(n)) n -= 1;
+        n += offset;
+        start = startOf(n);
+        const next = startOf(n + 1);
+        end = new Date(next.getFullYear(), next.getMonth(), next.getDate() - 1);
+    } else if (occurrence === 'semi-monthly' && semiMonthlyDays && semiMonthlyDays.length === 2 && semiMonthlyDays[0] < semiMonthlyDays[1]) {
         const [d1, d2] = semiMonthlyDays;
-        // Figure out which period this offset refers to
-        // offset = 0: current, -1: last, 1: next
-        // We'll assume d1 < d2
-        let baseMonth = anchor.getMonth();
-        let baseYear = anchor.getFullYear();
-        let periodIndex = 0; // 0 for first, 1 for second
-        if (offset !== 0) {
-            // Move by offset periods
-            let totalPeriods = offset;
-            baseMonth += Math.floor(totalPeriods / 2);
-            periodIndex = totalPeriods % 2;
-            if (periodIndex < 0) {
-                periodIndex += 2;
-                baseMonth -= 1;
-            }
-        }
-        if (periodIndex === 0) {
-            start = new Date(baseYear, baseMonth, d1);
-            end = new Date(baseYear, baseMonth, d2 - 1);
-        } else {
-            start = new Date(baseYear, baseMonth, d2);
-            // End is last day of month
-            end = new Date(baseYear, baseMonth + 1, 0);
-        }
+        // Period p starts on d1 (even p) or d2 (odd p) of month floor(p / 2), counted from year 0.
+        // A period runs to the day before the next one starts, so the whole month is covered.
+        const startOf = (p: number) => {
+            const month = Math.floor(p / 2);
+            return clampedDay(Math.floor(month / 12), ((month % 12) + 12) % 12, p % 2 === 0 ? d1 : d2);
+        };
+        const monthIndex = now.getFullYear() * 12 + now.getMonth();
+        let p = monthIndex * 2;
+        if (now >= startOf(p + 1)) p += 1;
+        else if (now < startOf(p)) p -= 1;
+        p += offset;
+        start = startOf(p);
+        const next = startOf(p + 1);
+        end = new Date(next.getFullYear(), next.getMonth(), next.getDate() - 1);
     } else {
-        // Default: just return the anchor date as both start and end
+        // Unknown schedule or an invalid semi-monthly pair: just return the anchor date as both start and end
         start = new Date(anchor);
         end = new Date(anchor);
     }
@@ -303,5 +298,3 @@ export function getPayPeriodInterval(
     end.setHours(23, 59, 59, 999);
     return { start, end };
 };
-
-

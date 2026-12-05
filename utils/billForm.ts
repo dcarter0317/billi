@@ -23,33 +23,101 @@ export function getOrdinalSuffix(day: number): string {
     }
 }
 
-/** How many days the picker should ask for, shown as helper text. */
-export function getDayPickerHint(occurrence: string): string {
-    if (occurrence === 'Twice a Month' || occurrence === 'Twice a Week') return 'Select 2 days';
-    if (occurrence === 'Every Month' || occurrence === 'Installments' || occurrence === 'Every Week') return 'Select 1 day';
-    return 'Select day(s)';
+export interface OccurrenceInfo {
+    /** Short line shown under the name in the occurrence picker */
+    hint: string;
+    /** Exact number of due days to pick, or null when the picker does not ask for an exact count */
+    days: 1 | 2 | null;
 }
 
-/** Toggles a due day on or off, enforcing how many days each occurrence allows. */
+/** One table for the occurrence picker, the day picker and the summary line, so their rules cannot drift apart. */
+export const OCCURRENCE_INFO: Record<Occurrence, OccurrenceInfo> = {
+    'One Time': { hint: 'Due once, on a single day', days: null },
+    'Every Week': { hint: 'Repeats every week on the same day', days: 1 },
+    'Every Other Week': { hint: 'Repeats every 2 weeks on the same day', days: 1 },
+    'Twice a Week': { hint: 'Repeats on 2 days every week', days: 2 },
+    'Every Month': { hint: 'Repeats on the same day each month', days: 1 },
+    'Twice a Month': { hint: 'Repeats on 2 days each month, like the 1st and 15th', days: 2 },
+    'Every Quarter': { hint: 'Repeats every 3 months on the same day', days: 1 },
+    'Every Year': { hint: 'Repeats once a year', days: 1 },
+    'Installments': { hint: 'A set number of payments until it is paid off', days: null },
+};
+
+/** The groups shown in the occurrence picker, in order. */
+export const OCCURRENCE_GROUPS: { title: string; options: Occurrence[] }[] = [
+    { title: 'Once', options: ['One Time'] },
+    { title: 'Weekly', options: ['Every Week', 'Every Other Week', 'Twice a Week'] },
+    { title: 'Monthly', options: ['Every Month', 'Twice a Month', 'Every Quarter'] },
+    { title: 'Yearly', options: ['Every Year'] },
+    { title: 'Payment plan', options: ['Installments'] },
+];
+
+/** Exact number of due days an occurrence needs, or null when it does not ask for an exact count. */
+export function getRequiredDayCount(occurrence: string): 1 | 2 | null {
+    return OCCURRENCE_INFO[occurrence as Occurrence]?.days ?? null;
+}
+
+/** How many days the picker should ask for, shown at the top of the picker. */
+export function getDayPickerHint(occurrence: string): string {
+    const count = getRequiredDayCount(occurrence);
+    const noun = isWeekly(occurrence) ? 'weekday' : 'day';
+    if (count === 1) return `Pick 1 ${noun}`;
+    if (count === 2) return `Pick 2 ${noun}s`;
+    return `Pick the ${noun} it is due`;
+}
+
+/**
+ * Toggles a due day, enforcing how many days each occurrence needs. A 1 day type always becomes just the
+ * tapped day. A 2 day type drops the earliest pick when a third is chosen. Other types toggle freely.
+ * Returns the days in pick order; sort a copy to display or save them.
+ * Only called when the user edits the days, so a saved bill with extra days is left alone until then.
+ */
 export function toggleDueDay(dueDays: number[], day: number, occurrence: string): number[] {
+    const count = getRequiredDayCount(occurrence);
+    if (count === 1) return [day];
     let next = [...dueDays];
     if (next.includes(day)) {
         next = next.filter(d => d !== day);
-    } else if (isWeekly(occurrence)) {
-        next = occurrence === 'Every Week' ? [day] : [...next, day];
-        if (occurrence === 'Twice a Week' && next.length > 2) next.shift();
-    } else if (occurrence === 'Every Month' || occurrence === 'Installments') {
-        next = [day];
-    } else if (occurrence === 'Twice a Month') {
-        if (next.length >= 2) next.shift();
-        next.push(day);
     } else {
         next.push(day);
+        if (count === 2) {
+            // The list keeps pick order, so the first item is the earliest pick
+            while (next.length > 2) next.shift();
+        }
     }
-    return next.sort((a, b) => a - b);
+    return next;
 }
 
-/** Next due date for the chosen days. Monthly style bills keep the current month. */
+const joinWords = (parts: string[]): string =>
+    parts.length <= 2 ? parts.join(' and ') : `${parts.slice(0, -1).join(', ')}, and ${parts[parts.length - 1]}`;
+
+export const FULL_WEEKDAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+
+/** Plain words for what the bill will do, shown under the due day field. Pure, so it can be checked without the UI. */
+export function describeRecurrence(occurrence: string, dueDays: number[], nextDue: Date): string {
+    const required = getRequiredDayCount(occurrence);
+    const days = [...dueDays].sort((a, b) => a - b);
+    if (occurrence === 'Installments') return '';
+    if (days.length === 0 || (required !== null && days.length < required)) {
+        return 'Pick the days to see when this repeats.';
+    }
+    const weekdays = joinWords(days.map(d => FULL_WEEKDAYS[d] ?? ''));
+    const monthDays = joinWords(days.map(d => `${d}${getOrdinalSuffix(d)}`));
+    const next = ` Next due ${formatDate(nextDue)}.`;
+    switch (occurrence) {
+        case 'One Time': return `Due once on the ${monthDays}.`;
+        case 'Every Week': return `Repeats every week on ${weekdays}.${next}`;
+        case 'Every Other Week': return `Repeats every other week on ${weekdays}.${next}`;
+        case 'Twice a Week': return `Repeats every week on ${weekdays}.${next}`;
+        case 'Every Month': return `Repeats on the ${monthDays} of every month.${next}`;
+        case 'Twice a Month': return `Repeats on the ${monthDays} of every month.${next}`;
+        case 'Every Quarter': return `Repeats on the ${monthDays} every 3 months.${next}`;
+        case 'Every Year': return `Repeats on the ${monthDays} once a year.${next}`;
+        default: return '';
+    }
+}
+
+/** Next due date for the chosen days. Monthly style bills pick the next matching day, rolling into next month once the chosen days have passed. */
 export function calculateNextDueDate(days: number[], occurrence: string): Date {
     const today = new Date();
     const next = new Date(today);
@@ -63,12 +131,19 @@ export function calculateNextDueDate(days: number[], occurrence: string): Date {
         } else {
             next.setDate(today.getDate() + (7 - currentDay + sorted[0]));
         }
-    } else if (
-        occurrence.includes('Month') || occurrence === 'Installments' ||
-        occurrence === 'Every Quarter' || occurrence === 'Every Year'
-    ) {
+    } else if (occurrence === 'Installments') {
         // Bill lifecycle advances the date when the bill is paid
         next.setDate(sorted[0]);
+    } else if (occurrence.includes('Month') || occurrence === 'One Time' || occurrence === 'Every Quarter' || occurrence === 'Every Year') {
+        // Earliest chosen day still ahead (today counts), else the first chosen day next month.
+        // Days past the end of a short month clamp to its last day.
+        const at = (monthOffset: number, day: number): Date => {
+            const lastDay = new Date(today.getFullYear(), today.getMonth() + monthOffset + 1, 0).getDate();
+            return new Date(today.getFullYear(), today.getMonth() + monthOffset, Math.min(day, lastDay));
+        };
+        const startOfToday = new Date(today.getFullYear(), today.getMonth(), today.getDate());
+        const thisMonth = sorted.map(d => at(0, d)).find(d => d >= startOfToday);
+        return thisMonth ?? at(1, sorted[0]);
     }
     return next;
 }
@@ -120,7 +195,7 @@ export function buildBillPayload(v: BillFormValues, isEdit: boolean): Omit<Bill,
         isPaid: v.isPaid,
         isCleared: v.isCleared,
         occurrence: v.occurrence,
-        dueDays: v.dueDays,
+        dueDays: [...v.dueDays].sort((a, b) => a - b),
         notes: v.notes,
         totalInstallments: isInstallments ? parseInt(v.totalInstallments) || 0 : undefined,
         paidInstallments: isInstallments ? parseInt(v.paidInstallments) || 0 : (isEdit ? undefined : 0),

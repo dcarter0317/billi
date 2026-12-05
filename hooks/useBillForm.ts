@@ -57,6 +57,12 @@ export function useBillForm() {
     const [notes, setNotes] = useState('');
     const [occurrence, setOccurrence] = useState<Occurrence>('One Time');
     const [dueDays, setDueDays] = useState<number[]>([]);
+    // True once the user changes the due days or the occurrence (never for a bill just loaded)
+    const daysEdited = useRef(!id);
+    const changeDueDays = (days: number[]) => {
+        daysEdited.current = true;
+        setDueDays(days);
+    };
 
     // Installment fields
     const [totalInstallments, setTotalInstallments] = useState('');
@@ -150,7 +156,8 @@ export function useBillForm() {
 
     // Effective due date from the chosen days
     useEffect(() => {
-        if (dueDays.length > 0) setDate(calculateNextDueDate(dueDays, occurrence));
+        // A loaded bill keeps its saved due date until the user changes the days or the occurrence
+        if (daysEdited.current && dueDays.length > 0) setDate(calculateNextDueDate(dueDays, occurrence));
     }, [dueDays, occurrence]);
 
     // Installment end date
@@ -193,6 +200,7 @@ export function useBillForm() {
     };
     const changeOccurrence = (value: Occurrence) => {
         setOccurrence(value);
+        daysEdited.current = true;
         setDueDays([]); // days from the old occurrence no longer apply
     };
 
@@ -397,7 +405,7 @@ export function useBillForm() {
             totalInstallments: occurrence === 'Installments' ? totalInstallments : undefined,
             installmentStartDate: occurrence === 'Installments' ? installmentStartDate : undefined,
             installmentEndDate: occurrence === 'Installments' ? installmentEndDate : undefined,
-        }, !isEdit);
+        }, !isEdit, daysEdited.current);
 
         if (!validation.isValid) {
             setFieldErrors(validation.errors);
@@ -409,7 +417,7 @@ export function useBillForm() {
 
         const recurrenceChanged = editingBill && (
             editingBill.occurrence !== occurrence ||
-            JSON.stringify(editingBill.dueDays) !== JSON.stringify(dueDays)
+            JSON.stringify([...(editingBill.dueDays || [])].sort((a, b) => a - b)) !== JSON.stringify([...dueDays].sort((a, b) => a - b))
         );
         if (recurrenceChanged) {
             setRecurrenceWarning({ oldType: editingBill.occurrence || '', newType: occurrence });
@@ -428,6 +436,8 @@ export function useBillForm() {
         setRecurrenceWarning(null);
         setOccurrence(editingBill?.occurrence || 'One Time');
         setDueDays(editingBill?.dueDays || []);
+        if (editingBill?.dueDate) setDate(parseDate(editingBill.dueDate));
+        daysEdited.current = false;
     };
 
     return {
@@ -456,7 +466,7 @@ export function useBillForm() {
         category, changeCategory,
         customCategory, setCustomCategory,
         occurrence, changeOccurrence,
-        dueDays, setDueDays,
+        dueDays, setDueDays: changeDueDays,
         date,
         isPaid, setIsPaid, changeIsPaid, paidLockedReason,
         isCleared, setIsCleared, changeIsCleared,

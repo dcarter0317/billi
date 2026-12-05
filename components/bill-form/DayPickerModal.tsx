@@ -2,7 +2,7 @@ import React from 'react';
 import { View, Modal, ScrollView, TouchableOpacity, StyleSheet } from 'react-native';
 import { Text, Button, Divider, useTheme } from 'react-native-paper';
 import { formStyles } from './formStyles';
-import { WEEKDAYS, isWeekly, toggleDueDay, getDayPickerHint } from '../../utils/billForm';
+import { WEEKDAYS, FULL_WEEKDAYS, isWeekly, toggleDueDay, getDayPickerHint, getOrdinalSuffix } from '../../utils/billForm';
 
 interface Props {
     visible: boolean;
@@ -45,10 +45,14 @@ export function DayPickerModal({ visible, occurrence, dueDays, onChange, onClose
                                         styles.dayItem,
                                         !weekly && styles.monthDay,
                                         { backgroundColor: isSelected ? theme.colors.primaryContainer : theme.colors.surfaceVariant },
+                                        isSelected && { borderWidth: 2, borderColor: theme.colors.primary },
                                     ]}
                                     onPress={() => onChange(toggleDueDay(dueDays, value, occurrence))}
+                                    accessibilityRole="button"
+                                    accessibilityLabel={`${weekly ? FULL_WEEKDAYS[value] : `${value}${getOrdinalSuffix(value)}`}. ${getDayPickerHint(occurrence)}`}
+                                    accessibilityState={{ selected: isSelected }}
                                 >
-                                    <Text style={{ color: isSelected ? theme.colors.onPrimaryContainer : theme.colors.onSurfaceVariant }}>
+                                    <Text style={{ color: isSelected ? theme.colors.onPrimaryContainer : theme.colors.onSurfaceVariant, fontWeight: isSelected ? '700' : '400' }}>
                                         {label}
                                     </Text>
                                 </TouchableOpacity>

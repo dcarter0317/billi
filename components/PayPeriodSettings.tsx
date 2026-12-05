@@ -1,8 +1,17 @@
-import React, { useState } from 'react';
+import React, { useRef, useState } from 'react';
 import { View, StyleSheet, Platform } from 'react-native';
-import { Text, Button, Menu, List, useTheme, TextInput } from 'react-native-paper';
+import { Text, Button, Menu, List, useTheme, TextInput, HelperText, TouchableRipple } from 'react-native-paper';
 import DateTimePicker from '@react-native-community/datetimepicker';
 import { usePreferences } from '../context/UserPreferencesContext';
+import { useLocalDay } from '../hooks/useLocalDay';
+import { PAY_PERIOD_OPTIONS, formatDate, getPayPeriodInterval } from '../utils/date';
+
+const SEMI_MONTHLY_ERROR = 'Second day must be after the first';
+
+const parseDay = (value: string): number | null => {
+    const num = parseInt(value, 10);
+    return !isNaN(num) && num >= 1 && num <= 31 ? num : null;
+};
 
 export default function PayPeriodSettings() {
     const theme = useTheme();
@@ -29,29 +38,54 @@ export default function PayPeriodSettings() {
         ]);
     }, [preferences.payPeriodSemiMonthlyDays]);
 
+    const today = useLocalDay();
+    const currentPeriod = getPayPeriodInterval(
+        preferences.payPeriodStart,
+        preferences.payPeriodOccurrence,
+        0,
+        preferences.payPeriodSemiMonthlyDays,
+        today
+    );
+    const currentPeriodText = `Your current pay period: ${formatDate(currentPeriod.start)} to ${formatDate(currentPeriod.end)}`;
+    const selectedOption = PAY_PERIOD_OPTIONS.find(o => o.value === preferences.payPeriodOccurrence);
+
+    // The pair is only wrong in order (both numbers are valid but day 2 is not after day 1)
+    const first = parseDay(days[0]);
+    const second = parseDay(days[1]);
+    const orderError = first !== null && second !== null && second <= first;
+
     const handleDayChange = (index: 0 | 1, value: string) => {
         // Update local state effectively allowing "free form" typing
         const newDaysState = [...days] as [string, string];
         newDaysState[index] = value;
         setDays(newDaysState);
 
-        // Only update global preferences if it is a valid complete number
-        const num = parseInt(value, 10);
-        if (!isNaN(num) && num >= 1 && num <= 31) {
-            const newPrefsDays = [...preferences.payPeriodSemiMonthlyDays] as [number, number];
-            newPrefsDays[index] = num;
-            setPayPeriodSemiMonthlyDays(newPrefsDays);
+        // Only save to preferences when both are valid numbers and day 2 is after day 1
+        const d1 = parseDay(newDaysState[0]);
+        const d2 = parseDay(newDaysState[1]);
+        if (d1 !== null && d2 !== null && d1 < d2) {
+            setPayPeriodSemiMonthlyDays([d1, d2]);
         }
     };
 
-    const handleBlur = (index: 0 | 1) => {
-        // On blur, if invalid, revert to saved preference
-        const val = parseInt(days[index], 10);
-        if (isNaN(val) || val < 1 || val > 31) {
-            const newDaysState = [...days] as [string, string];
-            newDaysState[index] = preferences.payPeriodSemiMonthlyDays[index].toString();
-            setDays(newDaysState);
-        }
+    // Moving from Day 1 to Day 2 (or back) is not leaving the pair, so only check once focus is outside both
+    const focusInside = useRef(false);
+    const handleFocus = () => { focusInside.current = true; };
+    const handleBlur = () => {
+        focusInside.current = false;
+        setTimeout(() => {
+            if (focusInside.current) return;
+            // On leaving, an invalid pair goes back to the last saved pair
+            setDays(current => {
+                const d1 = parseDay(current[0]);
+                const d2 = parseDay(current[1]);
+                if (d1 !== null && d2 !== null && d1 < d2) return current;
+                return [
+                    preferences.payPeriodSemiMonthlyDays[0].toString(),
+                    preferences.payPeriodSemiMonthlyDays[1].toString()
+                ];
+            });
+        }, 0);
     };
 
     return (
@@ -60,7 +94,12 @@ export default function PayPeriodSettings() {
 
             {preferences.payPeriodOccurrence !== 'semi-monthly' && (
                 <View style={[styles.settingItem, { borderBottomColor: theme.colors.outlineVariant }]}>
-                    <Text variant="bodyLarge">Start Date</Text>
+                    <View style={styles.labelColumn} accessible accessibilityLabel="A pay period start. Pick any day a pay period began. We count forward from it.">
+                        <Text variant="bodyLarge">A pay period start</Text>
+                        <Text variant="bodySmall" style={{ color: theme.colors.onSurfaceVariant }}>
+                            Pick any day a pay period began. We count forward from it.
+                        </Text>
+                    </View>
                     {Platform.OS === 'android' ? (
                         <Button
                             mode="outlined"
@@ -102,19 +141,41 @@ export default function PayPeriodSettings() {
                     <List.Item
                         title="Occurrence"
                         titleStyle={{ fontSize: 16 }}
-                        description={preferences.payPeriodOccurrence.replace('-', ' ')}
-                        descriptionStyle={{ textTransform: 'capitalize', color: theme.colors.primary }}
+                        description={selectedOption ? `${selectedOption.label}. ${selectedOption.description}` : preferences.payPeriodOccurrence}
+                        descriptionStyle={{ color: theme.colors.primary }}
+                        descriptionNumberOfLines={0}
                         onPress={() => setFrequencyMenuVisible(true)}
+                        accessibilityLabel={`Occurrence. ${selectedOption ? `${selectedOption.label}. ${selectedOption.description}` : ''}`}
                         right={props => <List.Icon {...props} icon="chevron-right" />}
                         style={[styles.settingItem, { paddingVertical: 8, paddingHorizontal: 0 }]}
                     />
                 }
             >
-                <Menu.Item onPress={() => { setPayPeriodOccurrence('weekly'); setFrequencyMenuVisible(false); }} title="Weekly" />
-                <Menu.Item onPress={() => { setPayPeriodOccurrence('bi-weekly'); setFrequencyMenuVisible(false); }} title="Bi-Weekly" />
-                <Menu.Item onPress={() => { setPayPeriodOccurrence('monthly'); setFrequencyMenuVisible(false); }} title="Monthly" />
-                <Menu.Item onPress={() => { setPayPeriodOccurrence('semi-monthly'); setFrequencyMenuVisible(false); }} title="Semi-monthly" />
+                {PAY_PERIOD_OPTIONS.map(option => (
+                    <TouchableRipple
+                        key={option.value}
+                        onPress={() => { setPayPeriodOccurrence(option.value); setFrequencyMenuVisible(false); }}
+                        accessibilityRole="menuitem"
+                        accessibilityState={{ selected: option.value === preferences.payPeriodOccurrence }}
+                        accessibilityLabel={`${option.label}. ${option.description}`}
+                    >
+                        <View style={styles.menuOption}>
+                            <Text variant="bodyLarge">
+                                {option.label}{option.value === preferences.payPeriodOccurrence ? ' (selected)' : ''}
+                            </Text>
+                            <Text variant="bodySmall" style={{ color: theme.colors.onSurfaceVariant }}>{option.description}</Text>
+                        </View>
+                    </TouchableRipple>
+                ))}
             </Menu>
+
+            <Text
+                variant="bodyMedium"
+                style={{ color: theme.colors.onSurfaceVariant, marginTop: 8 }}
+                accessibilityLiveRegion="polite"
+            >
+                {currentPeriodText}
+            </Text>
 
             {preferences.payPeriodOccurrence === 'semi-monthly' && (
                 <View style={styles.semiMonthlyContainer}>
@@ -127,7 +188,9 @@ export default function PayPeriodSettings() {
                             label="Day 1"
                             value={days[0]}
                             onChangeText={(val) => handleDayChange(0, val)}
-                            onBlur={() => handleBlur(0)}
+                            onFocus={handleFocus}
+                            onBlur={handleBlur}
+                            error={orderError}
                             keyboardType="number-pad"
                             style={styles.dayInput}
                             maxLength={2}
@@ -137,12 +200,17 @@ export default function PayPeriodSettings() {
                             label="Day 2"
                             value={days[1]}
                             onChangeText={(val) => handleDayChange(1, val)}
-                            onBlur={() => handleBlur(1)}
+                            onFocus={handleFocus}
+                            onBlur={handleBlur}
+                            error={orderError}
                             keyboardType="number-pad"
                             style={styles.dayInput}
                             maxLength={2}
                         />
                     </View>
+                    <HelperText type="error" visible={orderError} accessibilityLiveRegion="polite">
+                        {SEMI_MONTHLY_ERROR}
+                    </HelperText>
                 </View>
             )}
         </View>
@@ -161,6 +229,16 @@ const styles = StyleSheet.create({
         alignItems: 'center',
         paddingVertical: 16,
         borderBottomWidth: 0.5,
+    },
+    labelColumn: {
+        flex: 1,
+        paddingRight: 12,
+    },
+    menuOption: {
+        paddingVertical: 8,
+        paddingHorizontal: 16,
+        minHeight: 48,
+        justifyContent: 'center',
     },
     semiMonthlyContainer: {
         marginTop: 16,
