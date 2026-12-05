@@ -2,6 +2,7 @@ import { useState, useMemo, useEffect } from 'react';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { usePreferences } from '../context/UserPreferencesContext';
 import { getPayPeriodInterval } from '../utils/date';
+import { useLocalDay } from './useLocalDay';
 import { FilterPeriod, BillStatusFilter, parseBillStatusFilter } from '../types';
 
 /**
@@ -11,6 +12,8 @@ import { FilterPeriod, BillStatusFilter, parseBillStatusFilter } from '../types'
  */
 export function useBillFilters(defaultPeriod: FilterPeriod = 'all') {
     const { preferences } = usePreferences();
+    // Today, refreshed at local midnight, so the pay period windows move on their own
+    const today = useLocalDay();
 
     const [filterPeriod, setFilterPeriod] = useState<FilterPeriod>(defaultPeriod);
     const [selectedMonth, setSelectedMonth] = useState(-1);
@@ -36,10 +39,10 @@ export function useBillFilters(defaultPeriod: FilterPeriod = 'all') {
     }, [params.status, params.at]);
 
     const intervals = useMemo(() => ({
-        last: getPayPeriodInterval(preferences.payPeriodStart, preferences.payPeriodOccurrence, -1, preferences.payPeriodSemiMonthlyDays),
-        this: getPayPeriodInterval(preferences.payPeriodStart, preferences.payPeriodOccurrence, 0, preferences.payPeriodSemiMonthlyDays),
-        next: getPayPeriodInterval(preferences.payPeriodStart, preferences.payPeriodOccurrence, 1, preferences.payPeriodSemiMonthlyDays),
-    }), [preferences.payPeriodStart, preferences.payPeriodOccurrence, preferences.payPeriodSemiMonthlyDays]);
+        last: getPayPeriodInterval(preferences.payPeriodStart, preferences.payPeriodOccurrence, -1, preferences.payPeriodSemiMonthlyDays, today),
+        this: getPayPeriodInterval(preferences.payPeriodStart, preferences.payPeriodOccurrence, 0, preferences.payPeriodSemiMonthlyDays, today),
+        next: getPayPeriodInterval(preferences.payPeriodStart, preferences.payPeriodOccurrence, 1, preferences.payPeriodSemiMonthlyDays, today),
+    }), [preferences.payPeriodStart, preferences.payPeriodOccurrence, preferences.payPeriodSemiMonthlyDays, today]);
 
     return {
         filterPeriod,

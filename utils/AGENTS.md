@@ -8,16 +8,17 @@ Utility functions for date calculations, pay period logic, and currency formatti
 
 | File | Owns |
 |---|---|
-| `date.ts` | Pay period calculations, bill recurrence (8 types), interval detection, date parsing/formatting |
+| `date.ts` | Pay period calculations, bill recurrence (9 types), interval detection, date parsing/formatting |
 | `currency.ts` | Currency symbol lookup (USD/EUR), amount formatting |
 | `validation.ts` | Field and form validators for bills; each returns `{ isValid, error?, hint? }` |
 | `billStatus.ts` | The one bill status rule (`getBillStatus`: overdue, due soon, upcoming, paid, cleared), the status labels and icons, and the status colors |
-| `billForm.ts` | Bill form types and constants (`OCCURRENCES`, `WEEKDAYS`), due date and installment end date helpers, payload builder |
+| `billForm.ts` | Bill form types and constants (`OCCURRENCES`, `OCCURRENCE_INFO`, `OCCURRENCE_GROUPS`, `WEEKDAYS`), day count rules, `describeRecurrence` summary, due date and installment end date helpers, payload builder |
 
 ## Conventions
 
 - **Date format**: MM-DD-YYYY string for all storage and comparisons (not ISO 8601)
-- **Pay period math**: start date + occurrence + (optional) semi-monthly days → next due date
+- **Pay period math** (spec 0005): `getPayPeriodInterval(start, occurrence, offset, semiMonthlyDays, today)` counts from the saved start to `today` (pass `useLocalDay()`), so offset 0 is the period containing today, -1 the one before, 1 the one after. Periods never overlap or leave a gap. Semi-monthly periods run from one pay day to the day before the next, with short months clamped; an invalid pair (day 2 not after day 1) falls back to the start date. `PAY_PERIOD_OPTIONS` in `date.ts` holds the values, labels and descriptions
+- **Day rules** (spec 0005): `OCCURRENCE_INFO` gives each occurrence its picker hint and exact day count (1 day: Every Week, Every Other Week, Every Month, Every Quarter, Every Year; 2 days: Twice a Week, Twice a Month; One Time and Installments free). `toggleDueDay` applies it only when the user edits days, so a bill saved with extra days is left alone. `validateRecurrence` rejects too few days, never too many
 - **Bill recurrence types**: 9 occurrence strings match Bill.occurrence exactly, capitalized as shown: 'One Time', 'Every Month', 'Every Week', 'Twice a Week', 'Twice a Month', 'Every Other Week', 'Every Quarter', 'Every Year', 'Installments'
 - **Pay period values**: a separate set, stored lowercase in preferences: 'weekly', 'bi-weekly', 'monthly', 'semi-monthly'. `getPayPeriodInterval` lowercases its input before matching, so keep new values lowercase
 - **Duplication**: pay period logic exists in both UserPreferencesContext (config store) and date.ts (calculations); changes require updates in both
@@ -29,7 +30,7 @@ Utility functions for date calculations, pay period logic, and currency formatti
 ## Gotchas
 
 - **Pay period recalc on setting change**: UserPreferencesContext holds the config, but no auto-recalc of bills when pay period is updated; existing bills keep their old due dates
-- **Semi-monthly edge case**: 31st day on a 30-day month falls back to last day of month; no validation that day 2 ≥ day 1
+- **Semi-monthly edge case**: 31st day on a 30-day month falls back to last day of month. With days like 30 and 31 in February both clamp to the 28th, so the first period is empty that month. Settings blocks a pair where day 2 is not after day 1
 - **Installment end date**: auto-calculated from start date + (total installments * recurrence frequency); if recurrence is bi-weekly, 24 installments = ~1 year
 - **Leap years**: date math doesn't account for leap years explicitly; relies on JS Date object
 - **Currency rounding**: no explicit rounding on formatted amounts; uses JS string conversion
@@ -38,5 +39,6 @@ Utility functions for date calculations, pay period logic, and currency formatti
 ## Related specs
 
 - [0003 Bill status management](../docs/specs/0003-bill-status-management/index.md)
+- [0005 Pay period recurrence clarity](../docs/specs/0005-pay-period-recurrence-clarity/index.md)
 
 _Drafted by /audit from the repo, worth a quick human pass. Edit freely: once a line stops matching this draft, later runs treat it as curated and will flag rather than overwrite it._

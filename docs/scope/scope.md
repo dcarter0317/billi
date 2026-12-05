@@ -1,4 +1,4 @@
-# Billi Scope
+l# Billi Scope
 
 **Product:** Personal finance app for bill management, budgeting, and expense tracking across mobile and web.
 
@@ -8,23 +8,25 @@
 
 ## At a Glance
 
-| Order | Feature                             | Phase         | Status      |
-| ----- | ----------------------------------- | ------------- | ----------- |
-| —     | Authentication (Clerk)              | Foundation    | existing    |
-| —     | Database & API (Supabase)           | Foundation    | existing    |
-| —     | Core UI framework & theming         | Foundation    | existing    |
-| —     | Design system (React Native Paper)  | Foundation    | existing    |
-| 1     | Enhanced bill creation & validation | Slice 1       | in-progress |
-| 2     | Edit and delete bills               | Slice 1       | done        |
-| 3     | Bill status management              | Slice 1       | in-progress |
-| 4     | Pay period recurrence clarity       | Slice 1       | planned     |
-| 5     | Bill reminders & notifications      | Slice 2       | in-progress |
-| 6     | Data export & backup                | Slice 3       | planned     |
-| 7     | Performance & offline support       | Cross-cutting | planned     |
-| 8     | Accessibility (WCAG) improvements   | Cross-cutting | planned     |
-| 9     | Database SQL under version control  | Foundation    | in-progress |
-| 10    | Honest add bill saves               | Slice 1       | planned     |
-| 11    | Delete single payment records       | Slice 1       | planned     |
+| Order | Feature                              | Phase         | Status      |
+| ----- | ------------------------------------ | ------------- | ----------- |
+| —     | Authentication (Clerk)               | Foundation    | existing    |
+| —     | Database & API (Supabase)            | Foundation    | existing    |
+| —     | Core UI framework & theming          | Foundation    | existing    |
+| —     | Design system (React Native Paper)   | Foundation    | existing    |
+| 1     | Enhanced bill creation & validation  | Slice 1       | in-progress |
+| 2     | Edit and delete bills                | Slice 1       | done        |
+| 3     | Bill status management               | Slice 1       | in-progress |
+| 4     | Pay period recurrence clarity        | Slice 1       | in-progress |
+| 5     | Bill reminders & notifications       | Slice 2       | in-progress |
+| 6     | Data export & backup                 | Slice 3       | planned     |
+| 7     | Performance & offline support        | Cross-cutting | planned     |
+| 8     | Accessibility (WCAG) improvements    | Cross-cutting | planned     |
+| 9     | Database SQL under version control   |               | in-progress |
+| 10    | Honest add bill saves                | Slice 1       | planned     |
+| 11    | Delete single payment records        | Slice 1       | planned     |
+| 12    | One Time bill due date               | Slice 1       | planned     |
+| 13    | Month for quarterly and yearly bills | Slice 1       | planned     |
 
 ## Foundation
 
@@ -60,9 +62,14 @@ Already built and stable. Auth via Clerk, database via Supabase, Expo + React Na
   - [x] Honest pay and undo (record errors, remove today's record, compensation) — AC-6, AC-7, AC-8
   - [x] Home overdue summary row, deep link, accessibility pass, reset unchanged — AC-9, AC-10, AC-11, AC-12
 - [ ] Verify it: `/check verify` status tracking is reliable
-- [ ] `/architect` Pay period recurrence UI (simplify 8-occurrence type picker, add guidance)
-- [ ] `/develop` Pay period recurrence clarity
-- [ ] `/check verify` users can configure pay period without confusion
+- [x] Design: `/architect` Pay period recurrence clarity [0005](../specs/0005-pay-period-recurrence-clarity/index.md)
+- [x] Build it: `/develop` Pay period recurrence clarity · code in `utils/date.ts`, `utils/billForm.ts`, `components/PayPeriodSettings.tsx`, `components/bill-form/`, `app/add-bill.tsx`
+  - [x] Pay period math: the current period contains today, semi-monthly gap fix, Last/Current/Next filters — AC-8, AC-9, AC-11
+  - [x] Pay Period settings guidance: option descriptions, "A pay period start" label, current period line, semi-monthly day check — AC-5, AC-6, AC-7, AC-10
+  - [x] Occurrence info and day rules: exact day counts, legacy bills left alone — AC-2, AC-3
+  - [x] Grouped occurrence picker with hints and the live summary line — AC-1, AC-4
+  - [x] Accessibility pass, regression check on all 9 types, update `utils/AGENTS.md` — AC-12, AC-13
+- [ ] Verify it: `/check verify` users can configure pay period and recurrence without confusion
 
 ### 9. Database SQL under version control · in-progress
 
@@ -78,6 +85,7 @@ Spec 0002 adds a `delete_bill` database function, but the repo ignores `*.sql`, 
 - [ ] Verify it: `/check verify` database rebuilds from the repo and drift is caught
 
 **Deferred** (from spec 0004, blocks nothing):
+
 - `early_access.user_id` is `uuid` but Clerk ids are text; fix the column or drop the table, as its own migration
 - `bills.user_id` and `transactions.user_id` allow empty; consider `not null`
 - Generate TypeScript types from the schema to replace hand written row types
@@ -96,6 +104,20 @@ The PRD marks deleting one payment record as done, but no screen calls it. Orpha
 **Done when:** you have decided whether to surface it, and a user can delete one payment record if you did.
 
 - [ ] `/architect` Surface payment record delete, or correct the PRD (spec follow up from 0002)
+
+### 12. One Time bill due date · planned (from spec 0005)
+
+A One Time bill shows a Due Day picker but no date picker, and its due date comes out as today. Verify this in the app first.
+**Done when:** a One Time bill lets the user pick its real due date.
+
+- [ ] `/architect` How a One Time bill picks its date (or a small fix if verify confirms the bug)
+
+### 13. Month for quarterly and yearly bills · planned (from spec 0005)
+
+Every Quarter and Every Year only ask for a day of the month, not which month.
+**Done when:** you have decided whether they need a month, and the form asks for it if so.
+
+- [ ] `/architect` Which month quarterly and yearly bills start in
 
 ## Slice 2: Notifications & Reminders
 

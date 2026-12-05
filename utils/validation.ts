@@ -1,5 +1,6 @@
 import { formatDate, parseDate } from './date';
 import { CATEGORIES } from '../constants/categories';
+import { getRequiredDayCount, isWeekly } from './billForm';
 
 interface ValidationResult {
   isValid: boolean;
@@ -129,6 +130,14 @@ export function validateRecurrence(
     return {
       isValid: false,
       error: 'At least one due day is required for recurring bills',
+    };
+  }
+
+  // A 2 day type needs both days. A bill saved with more days than needed still passes.
+  if (dueDays.length > 0 && dueDays.length < (getRequiredDayCount(occurrence) ?? 0)) {
+    return {
+      isValid: false,
+      error: `Pick 2 ${isWeekly(occurrence) ? 'weekdays' : 'days'} for ${occurrence}`,
     };
   }
 

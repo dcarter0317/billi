@@ -6,7 +6,9 @@ import { usePreferences } from '../context/UserPreferencesContext';
 import { formatDate } from '../utils/date';
 import { getCurrencySymbol } from '../utils/currency';
 import { CATEGORIES } from '../constants/categories';
-import { OCCURRENCES, WEEKDAYS, isWeekly, getOrdinalSuffix } from '../utils/billForm';
+import { OCCURRENCES, OCCURRENCE_GROUPS, OCCURRENCE_INFO, WEEKDAYS, isWeekly, getOrdinalSuffix, describeRecurrence } from '../utils/billForm';
+
+const OCCURRENCE_HINTS = Object.fromEntries(OCCURRENCES.map(o => [o, OCCURRENCE_INFO[o].hint]));
 import { useBillForm } from '../hooks/useBillForm';
 import { AmountField } from '../components/bill-form/AmountField';
 import { CountedInput } from '../components/bill-form/CountedInput';
@@ -36,6 +38,7 @@ export default function AddBillScreen() {
     const dueDaysLabel = form.dueDays.length > 0
         ? form.dueDays.map(d => weekly ? WEEKDAYS[d] : d + getOrdinalSuffix(d)).join(', ')
         : 'Select days';
+    const recurrenceSummary = describeRecurrence(occurrence, form.dueDays, form.date);
 
     return (
         <SafeAreaView style={[styles.container, { backgroundColor: theme.colors.background }]}>
@@ -103,6 +106,14 @@ export default function AddBillScreen() {
                                         icon="calendar-text"
                                         onPress={() => setShowDayPicker(true)}
                                     />
+                                    <Text
+                                        variant="bodyMedium"
+                                        style={{ color: theme.colors.onSurfaceVariant, marginBottom: 12 }}
+                                        accessible
+                                        accessibilityLiveRegion="polite"
+                                    >
+                                        {recurrenceSummary}
+                                    </Text>
                                     {occurrence === 'Every Month' && (
                                         <TextInput
                                             label="Next Due Date"
@@ -217,6 +228,8 @@ export default function AddBillScreen() {
                     visible={showOccurrencePicker}
                     title="Select Occurrence"
                     options={OCCURRENCES}
+                    groups={OCCURRENCE_GROUPS}
+                    hints={OCCURRENCE_HINTS}
                     selected={occurrence}
                     onSelect={form.changeOccurrence}
                     onClose={() => setShowOccurrencePicker(false)}
