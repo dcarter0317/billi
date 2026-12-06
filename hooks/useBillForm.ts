@@ -407,7 +407,7 @@ export function useBillForm() {
             totalInstallments: occurrence === 'Installments' ? totalInstallments : undefined,
             installmentStartDate: occurrence === 'Installments' ? installmentStartDate : undefined,
             installmentEndDate: occurrence === 'Installments' ? installmentEndDate : undefined,
-        }, !isEdit, daysEdited.current);
+        }, !isEdit, daysEdited.current, editingBill?.dueDate ? parseDate(editingBill.dueDate) : undefined);
 
         if (!validation.isValid) {
             setFieldErrors(validation.errors);

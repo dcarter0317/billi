@@ -85,7 +85,8 @@ export function validateAmount(amount: string): ValidationResult {
 
 export function validateDueDate(
   dueDate: Date,
-  isNew: boolean
+  isNew: boolean,
+  originalDueDate?: Date
 ): ValidationResult {
   if (!dueDate || isNaN(dueDate.getTime())) {
     return {
@@ -95,6 +96,17 @@ export function validateDueDate(
   }
 
   // Past and future dates are fine, but the year must stay in the window the pickers allow
+  // An existing bill keeps its saved date even outside the window (spec 0006 AC-6); only a changed date is bounded
+  if (
+    originalDueDate &&
+    !isNaN(originalDueDate.getTime()) &&
+    originalDueDate.getFullYear() === dueDate.getFullYear() &&
+    originalDueDate.getMonth() === dueDate.getMonth() &&
+    originalDueDate.getDate() === dueDate.getDate()
+  ) {
+    return { isValid: true };
+  }
+
   const year = dueDate.getFullYear();
   if (year < DATE_INPUT_MIN_YEAR || year > DATE_INPUT_MAX_YEAR) {
     return {
@@ -250,7 +262,8 @@ interface BillFormData {
 export function validateBillForm(
   bill: BillFormData,
   isNew: boolean,
-  daysEdited = true
+  daysEdited = true,
+  originalDueDate?: Date
 ): { isValid: boolean; errors: Record<string, string> } {
   const errors: Record<string, string> = {};
 
@@ -264,7 +277,7 @@ export function validateBillForm(
     errors.amount = amountValidation.error;
   }
 
-  const dueDateValidation = validateDueDate(bill.dueDate, isNew);
+  const dueDateValidation = validateDueDate(bill.dueDate, isNew, originalDueDate);
   if (!dueDateValidation.isValid && dueDateValidation.error) {
     errors.dueDate = dueDateValidation.error;
   }
