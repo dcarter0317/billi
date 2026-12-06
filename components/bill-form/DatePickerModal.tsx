@@ -67,6 +67,7 @@ export function DatePickerModal({ visible, title, value, onChange, onClose }: Pr
                 value={value}
                 mode="date"
                 display="default"
+                themeVariant={theme.dark ? 'dark' : 'light'}
                 minimumDate={MIN_DATE}
                 maximumDate={MAX_DATE}
                 onChange={(_, selected) => {

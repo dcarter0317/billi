@@ -1,5 +1,5 @@
 import { Stack } from "expo-router";
-import { View } from 'react-native';
+import { View, StatusBar } from 'react-native';
 import { PaperProvider, Text } from "react-native-paper";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
@@ -29,9 +29,13 @@ function RootLayoutContent() {
     const theme = preferences.isDarkMode ? BilliDarkTheme : BilliLightTheme;
     useBillReminders();
 
+    // userInterfaceStyle is automatic, so the status bar must follow the in-app theme, not the device
+    const statusBar = <StatusBar barStyle={preferences.isDarkMode ? 'light-content' : 'dark-content'} />;
+
     if (!userLoaded) {
         return (
             <PaperProvider theme={theme}>
+                {statusBar}
                 <View style={{ flex: 1, backgroundColor: theme.colors.background, justifyContent: 'center', alignItems: 'center' }}>
                     <Text variant="titleLarge" style={{ opacity: 0.5 }}>Billi</Text>
                 </View>
@@ -41,6 +45,7 @@ function RootLayoutContent() {
 
     return (
         <PaperProvider theme={theme}>
+            {statusBar}
             <SignedIn>
                 {!isAuthenticated ? (
                     <SecurityLock />
