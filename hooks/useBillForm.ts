@@ -156,6 +156,8 @@ export function useBillForm() {
 
     // Effective due date from the chosen days
     useEffect(() => {
+        // A One Time bill's date is picked directly, never worked out from days
+        if (occurrence === 'One Time') return;
         // A loaded bill keeps its saved due date until the user changes the days or the occurrence
         if (daysEdited.current && dueDays.length > 0) setDate(calculateNextDueDate(dueDays, occurrence));
     }, [dueDays, occurrence]);
@@ -417,7 +419,8 @@ export function useBillForm() {
 
         const recurrenceChanged = editingBill && (
             editingBill.occurrence !== occurrence ||
-            JSON.stringify([...(editingBill.dueDays || [])].sort((a, b) => a - b)) !== JSON.stringify([...dueDays].sort((a, b) => a - b))
+            (occurrence !== 'One Time' &&
+                JSON.stringify([...(editingBill.dueDays || [])].sort((a, b) => a - b)) !== JSON.stringify([...dueDays].sort((a, b) => a - b)))
         );
         if (recurrenceChanged) {
             setRecurrenceWarning({ oldType: editingBill.occurrence || '', newType: occurrence });
@@ -467,7 +470,7 @@ export function useBillForm() {
         customCategory, setCustomCategory,
         occurrence, changeOccurrence,
         dueDays, setDueDays: changeDueDays,
-        date,
+        date, changeDate: setDate,
         isPaid, setIsPaid, changeIsPaid, paidLockedReason,
         isCleared, setIsCleared, changeIsCleared,
         totalInstallments, setTotalInstallments,

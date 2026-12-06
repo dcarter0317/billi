@@ -32,6 +32,7 @@ export default function AddBillScreen() {
     const [showCategoryPicker, setShowCategoryPicker] = useState(false);
     const [showDayPicker, setShowDayPicker] = useState(false);
     const [showStartDatePicker, setShowStartDatePicker] = useState(false);
+    const [showDuePicker, setShowDuePicker] = useState(false);
 
     const { occurrence, fieldErrors, fieldHints } = form;
     const weekly = isWeekly(occurrence);
@@ -98,6 +99,23 @@ export default function AddBillScreen() {
                                     onPressStartDate={() => setShowStartDatePicker(true)}
                                     endDate={form.installmentEndDate}
                                 />
+                            ) : occurrence === 'One Time' ? (
+                                <View>
+                                    <PressableField disabled={form.busy}
+                                        label="Due Date"
+                                        value={formatDate(form.date)}
+                                        icon="calendar"
+                                        onPress={() => setShowDuePicker(true)}
+                                    />
+                                    <Text
+                                        variant="bodyMedium"
+                                        style={{ color: theme.colors.onSurfaceVariant, marginBottom: 12 }}
+                                        accessible
+                                        accessibilityLiveRegion="polite"
+                                    >
+                                        {recurrenceSummary}
+                                    </Text>
+                                </View>
                             ) : (
                                 <View>
                                     <PressableField disabled={form.busy}
@@ -255,6 +273,13 @@ export default function AddBillScreen() {
                     value={form.installmentStartDate}
                     onChange={form.setInstallmentStartDate}
                     onClose={() => setShowStartDatePicker(false)}
+                />
+                <DatePickerModal
+                    visible={showDuePicker}
+                    title="Select Due Date"
+                    value={form.date}
+                    onChange={form.changeDate}
+                    onClose={() => setShowDuePicker(false)}
                 />
                 <DeleteBillDialog flow={form.deleteFlow} />
                 <DiscardChangesModal
