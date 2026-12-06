@@ -30,13 +30,15 @@ export default function PayPeriodSettings() {
         preferences.payPeriodSemiMonthlyDays[1].toString()
     ]);
 
-    // Update local state if preferences change externally
-    React.useEffect(() => {
+    // Update local state if preferences change externally (adjusting state during render, not in an effect)
+    const [syncedDays, setSyncedDays] = useState(preferences.payPeriodSemiMonthlyDays);
+    if (preferences.payPeriodSemiMonthlyDays !== syncedDays) {
+        setSyncedDays(preferences.payPeriodSemiMonthlyDays);
         setDays([
             preferences.payPeriodSemiMonthlyDays[0].toString(),
             preferences.payPeriodSemiMonthlyDays[1].toString()
         ]);
-    }, [preferences.payPeriodSemiMonthlyDays]);
+    }
 
     const today = useLocalDay();
     const currentPeriod = getPayPeriodInterval(

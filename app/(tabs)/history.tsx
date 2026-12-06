@@ -1,4 +1,4 @@
-import React, { useState, useMemo, useEffect } from 'react';
+import React, { useState, useMemo } from 'react';
 import { View, ScrollView, StyleSheet, TouchableOpacity } from 'react-native';
 import { Text, Card, useTheme, Avatar, IconButton, ActivityIndicator } from 'react-native-paper';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -51,17 +51,12 @@ export default function HistoryScreen() {
         }
     };
 
+    // Refetch on focus, and whenever payment records changed (a bill was deleted, or a record removed)
     useFocusEffect(
         React.useCallback(() => {
             fetchTransactions();
-        }, [isSignedIn, user])
+        }, [isSignedIn, user, transactionsVersion])
     );
-
-    // Payment records changed (a bill was deleted, or a record removed): refetch
-    useEffect(() => {
-        if (transactionsVersion > 0) fetchTransactions();
-        // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [transactionsVersion]);
 
     const { settledBills, paidTotal } = useMemo(() => {
         let source: (Transaction | Bill)[] = [];
