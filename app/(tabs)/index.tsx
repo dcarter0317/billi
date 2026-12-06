@@ -10,7 +10,7 @@ import { MONTHS, parseDate, formatDate, getBillOccurrencesInInterval } from '../
 import { supabase } from '../../services/supabase';
 import { getCurrencySymbol, formatAmount } from '../../utils/currency';
 import { getBillStatus } from '../../utils/billStatus';
-import { useFocusEffect } from '@react-navigation/native';
+import { useFocusEffect } from "expo-router/react-navigation";
 import BillCard from '../../components/BillCard';
 import FilterBar from '../../components/FilterBar';
 import { useBillFilters } from '../../hooks/useBillFilters';

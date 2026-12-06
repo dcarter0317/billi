@@ -16,7 +16,7 @@ import { getBillStatus, getBillStatusColor, isSettled } from '../../utils/billSt
 import BillStatusPill from '../../components/BillStatusPill';
 import { getCurrencySymbol, formatAmount } from '../../utils/currency';
 import { CATEGORY_ICONS } from '../../constants/categories';
-import { useIsFocused } from '@react-navigation/native';
+import { useIsFocused } from "expo-router/react-navigation";
 import FilterBar from '../../components/FilterBar';
 import { useBillFilters } from '../../hooks/useBillFilters';
 import { useLocalDay } from '../../hooks/useLocalDay';

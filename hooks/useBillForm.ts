@@ -1,7 +1,7 @@
 import { useState, useEffect, useCallback, useRef } from 'react';
 import { ScrollView, Platform } from 'react-native';
 import { useRouter, useLocalSearchParams, useNavigation } from 'expo-router';
-import { usePreventRemove } from '@react-navigation/native';
+import { usePreventRemove } from "expo-router/react-navigation";
 import { useBills, Bill, BillNotFoundError, PAID_LOCKED_MESSAGE, RecordedTransaction } from '../context/BillContext';
 import { useDeleteBill, targetFromBill } from './useDeleteBill';
 import { parseDate } from '../utils/date';
