@@ -111,12 +111,12 @@ A One Time bill shows a Due Day picker but no date picker. Its due date was alwa
 **Done when:** a One Time bill lets the user pick its real due date.
 
 - [x] Design: `/architect` How a One Time bill picks its date [0006](../specs/0006-one-time-bill-due-date/index.md)
-- [ ] Build it: `/develop` One Time bill due date (code in `components/bill-form/DatePickerModal.tsx`, `hooks/useBillForm.ts`, `utils/billForm.ts`)
+- [x] Build it: `/develop` One Time bill due date (code in `components/bill-form/DatePickerModal.tsx`, `hooks/useBillForm.ts`, `utils/billForm.ts`)
   - [x] Date field and picker on phones, save as picked, existing bills and occurrence switching — AC-1, AC-2, AC-3, AC-5, AC-6, AC-8
   - [x] "Due once on MM-DD-YYYY" summary line and invalid date check — AC-2, AC-4
   - [x] Web date input in `DatePickerModal` (also fixes installment start date on web) — AC-7
-  - [ ] Accessibility pass, `utils/AGENTS.md`, regression check on the other eight types — AC-9
-- [ ] Verify it: `/check verify` a One Time bill keeps the exact date, on a phone and on web
+  - [x] Accessibility pass, `utils/AGENTS.md`, regression check on the other eight types — AC-9
+- [ ] Verify it: `/check verify` a One Time bill keeps the exact date, on a phone and on web (web done 2026-12-05; the phone run is still open)
 
 ### 13. Month for quarterly and yearly bills · planned (from spec 0005)
 

@@ -36,7 +36,7 @@ export default function WelcomeScreen() {
                                 Welcome to Billi!
                             </Text>
                             <Text variant="bodyLarge" style={[styles.subtitle, { color: theme.colors.onSurfaceVariant }]}>
-                                Let's get to know you. What should we call you?
+                                Let&apos;s get to know you. What should we call you?
                             </Text>
                         </View>
 

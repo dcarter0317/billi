@@ -43,11 +43,16 @@ export const parseDate = (date: any): Date => {
     return new Date();
 };
 
-/** Reads a browser date input value (YYYY-MM-DD) as a local date, or null when empty or invalid. Never uses new Date(string), which reads UTC. */
+/** Years a date input may commit. Typing a year passes through 0002, 0020, 0202 on the way to 2027, and those must never be saved. */
+export const DATE_INPUT_MIN_YEAR = 1900;
+export const DATE_INPUT_MAX_YEAR = 2100;
+
+/** Reads a browser date input value (YYYY-MM-DD) as a local date, or null when empty, invalid or outside the year window. Never uses new Date(string), which reads UTC. */
 export const parseDateInput = (value: string): Date | null => {
-    const match = /^(\d{4,6})-(\d{2})-(\d{2})$/.exec(value);
+    const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value);
     if (!match) return null;
     const [year, month, day] = [Number(match[1]), Number(match[2]), Number(match[3])];
+    if (year < DATE_INPUT_MIN_YEAR || year > DATE_INPUT_MAX_YEAR) return null;
     const date = new Date(2000, 0, 1);
     date.setFullYear(year, month - 1, day);
     if (isNaN(date.getTime()) || date.getFullYear() !== year || date.getMonth() !== month - 1 || date.getDate() !== day) return null;

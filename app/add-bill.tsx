@@ -7,8 +7,6 @@ import { formatDate } from '../utils/date';
 import { getCurrencySymbol } from '../utils/currency';
 import { CATEGORIES } from '../constants/categories';
 import { OCCURRENCES, OCCURRENCE_GROUPS, OCCURRENCE_INFO, WEEKDAYS, isWeekly, getOrdinalSuffix, describeRecurrence } from '../utils/billForm';
-
-const OCCURRENCE_HINTS = Object.fromEntries(OCCURRENCES.map(o => [o, OCCURRENCE_INFO[o].hint]));
 import { useBillForm } from '../hooks/useBillForm';
 import { AmountField } from '../components/bill-form/AmountField';
 import { CountedInput } from '../components/bill-form/CountedInput';
@@ -22,11 +20,13 @@ import { DiscardChangesModal } from '../components/bill-form/DiscardChangesModal
 import { DeleteBillDialog } from '../components/DeleteBillDialog';
 import { formStyles } from '../components/bill-form/formStyles';
 
+const OCCURRENCE_HINTS = Object.fromEntries(OCCURRENCES.map(o => [o, OCCURRENCE_INFO[o].hint]));
+
 export default function AddBillScreen() {
     const theme = useTheme();
     const { preferences } = usePreferences();
     const currencySymbol = getCurrencySymbol(preferences.currency);
-    const form = useBillForm();
+    const { scrollViewRef, ...form } = useBillForm();
 
     const [showOccurrencePicker, setShowOccurrencePicker] = useState(false);
     const [showCategoryPicker, setShowCategoryPicker] = useState(false);
@@ -48,7 +48,7 @@ export default function AddBillScreen() {
                 keyboardVerticalOffset={Platform.OS === 'ios' ? 110 : 0}
                 style={{ flex: 1 }}
             >
-                <ScrollView ref={form.scrollViewRef} contentContainerStyle={styles.content}>
+                <ScrollView ref={scrollViewRef} contentContainerStyle={styles.content}>
                     <Text variant="headlineSmall" style={styles.title}>
                         {form.isEdit ? 'Edit Bill' : 'Bill Details'}
                     </Text>

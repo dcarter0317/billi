@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useBills, Bill } from '../context/BillContext';
 import { useUser } from '../context/UserContext';
 import { supabase, waitForInitialization } from '../services/supabase';
@@ -62,7 +62,9 @@ export function useDeleteBill({ onDeleted, announceSuccess = true }: Options = {
     const requestId = useRef(0);
     const inFlight = useRef(false);
     const onDeletedRef = useRef(onDeleted);
-    onDeletedRef.current = onDeleted;
+    useEffect(() => {
+        onDeletedRef.current = onDeleted;
+    }, [onDeleted]);
 
     const loadRecordCount = async (billId: string, request: number) => {
         let next: RecordCount;

@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState } from 'react';
 import { View, StyleSheet, ScrollView, TouchableOpacity, Alert, Platform } from 'react-native';
 import { Text, TextInput, Button, Avatar, useTheme, Switch, List, Menu, PaperProvider } from 'react-native-paper';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -27,12 +27,15 @@ export default function ProfileScreen() {
     const [isDeleting, setIsDeleting] = useState(false);
     const [currencyMenuVisible, setCurrencyMenuVisible] = useState(false);
 
-    useEffect(() => {
+    // Reset the form fields whenever the stored user changes (adjusting state during render, not in an effect)
+    const [syncedUser, setSyncedUser] = useState(user);
+    if (user !== syncedUser) {
+        setSyncedUser(user);
         if (user) {
             setName(user.name);
             setAvatar(user.avatar);
         }
-    }, [user]);
+    }
 
     const handleSave = async () => {
         setIsSaving(true);
