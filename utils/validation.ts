@@ -1,4 +1,4 @@
-import { formatDate, parseDate } from './date';
+import { formatDate, parseDate, DATE_INPUT_MIN_YEAR, DATE_INPUT_MAX_YEAR } from './date';
 import { CATEGORIES } from '../constants/categories';
 import { getRequiredDayCount, isWeekly } from './billForm';
 
@@ -94,7 +94,14 @@ export function validateDueDate(
     };
   }
 
-  // No date restriction; users can select any date (past or future)
+  // Past and future dates are fine, but the year must stay in the window the pickers allow
+  const year = dueDate.getFullYear();
+  if (year < DATE_INPUT_MIN_YEAR || year > DATE_INPUT_MAX_YEAR) {
+    return {
+      isValid: false,
+      error: `Due date year must be between ${DATE_INPUT_MIN_YEAR} and ${DATE_INPUT_MAX_YEAR}`,
+    };
+  }
   return { isValid: true };
 }
 
