@@ -1,6 +1,6 @@
 import React, { useMemo } from 'react';
 import { View, Modal, SectionList, TouchableOpacity, StyleSheet } from 'react-native';
-import { Text, Divider, IconButton, useTheme } from 'react-native-paper';
+import { Text, Divider, Icon, IconButton, useTheme } from 'react-native-paper';
 import { formStyles } from './formStyles';
 
 interface Group<T extends string> {
@@ -70,7 +70,12 @@ export function PickerModal<T extends string>({ visible, title, options, groups,
                                             <Text variant="bodySmall" style={{ color: theme.colors.onSurfaceVariant }}>{hint}</Text>
                                         ) : null}
                                     </View>
-                                    {isSelected && <IconButton icon="check" iconColor={theme.colors.primary} />}
+                                    {/* A plain icon, not an IconButton: the whole row is the button, and web cannot nest one button in another */}
+                                    {isSelected && (
+                                        <View style={styles.check} importantForAccessibility="no-hide-descendants" accessibilityElementsHidden>
+                                            <Icon source="check" size={24} color={theme.colors.primary} />
+                                        </View>
+                                    )}
                                 </TouchableOpacity>
                             );
                         }}
@@ -95,6 +100,14 @@ const styles = StyleSheet.create({
         alignItems: 'center',
         paddingVertical: 15,
         paddingHorizontal: 10,
+    },
+    check: {
+        // Same footprint the IconButton had, so rows keep their height
+        width: 40,
+        height: 40,
+        margin: 6,
+        alignItems: 'center',
+        justifyContent: 'center',
     },
     text: {
         flex: 1,

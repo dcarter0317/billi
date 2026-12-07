@@ -169,9 +169,12 @@ export function useBillForm() {
         // A One Time bill's date is picked directly, never worked out from days
         if (occurrence === 'One Time') return;
         // A loaded bill keeps its saved due date until the user changes the days or the occurrence
-        if (daysEdited.current && dueDays.length > 0) {
-            setDate(calculateNextDueDate(dueDays, occurrence, needsMonth(occurrence) ? dueMonth : undefined));
-        }
+        if (!daysEdited.current) return;
+        // With no days picked there is nothing to work out, so drop the date left over from the
+        // previous occurrence instead of showing it as the next due date
+        setDate(dueDays.length > 0
+            ? calculateNextDueDate(dueDays, occurrence, needsMonth(occurrence) ? dueMonth : undefined)
+            : new Date());
     }, [dueDays, occurrence, dueMonth]);
 
     // Installment end date

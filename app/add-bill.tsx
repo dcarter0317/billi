@@ -144,7 +144,8 @@ export default function AddBillScreen() {
                                     {occurrence === 'Every Month' && (
                                         <TextInput
                                             label="Next Due Date"
-                                            value={formatDate(form.date)}
+                                            // Blank until days are picked, so no date is shown that nothing has worked out
+                                            value={form.dueDays.length > 0 ? formatDate(form.date) : ''}
                                             mode="outlined"
                                             style={[formStyles.input, { backgroundColor: theme.colors.surfaceVariant }]}
                                             editable={false}

@@ -195,12 +195,12 @@ describe('calculateNextDueDate for weekly and monthly types', () => {
     });
 
     it('takes the earliest chosen weekday still ahead', () => {
-        expect(fmt(calculateNextDueDate([1, 4], 'Twice a Week', sunday))).toBe('12-07-2026');
+        expect(fmt(calculateNextDueDate([1, 4], 'Twice a Week', undefined, sunday))).toBe('12-07-2026');
     });
 
     it('takes the earliest chosen month day still ahead for Twice a Month', () => {
-        expect(fmt(calculateNextDueDate([1, 15], 'Twice a Month', sunday))).toBe('12-15-2026');
-        expect(fmt(calculateNextDueDate([1, 5], 'Twice a Month', sunday))).toBe('01-01-2027');
+        expect(fmt(calculateNextDueDate([1, 15], 'Twice a Month', undefined, sunday))).toBe('12-15-2026');
+        expect(fmt(calculateNextDueDate([1, 5], 'Twice a Month', undefined, sunday))).toBe('01-01-2027');
     });
 
     it('clamps day 31 to the end of a short month', () => {
