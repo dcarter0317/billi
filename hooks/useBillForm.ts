@@ -19,6 +19,7 @@ import {
     buildBillPayload,
     calculateNextDueDate,
     calculateInstallmentEndDate,
+    needsMonth,
 } from '../utils/billForm';
 import { describeSaveFailure } from '../utils/saveError';
 
@@ -63,6 +64,14 @@ export function useBillForm() {
         daysEdited.current = true;
         setDueDays(days);
     };
+    // Month (0 to 11) for Every Year and Every Quarter (spec 0007). Never saved on its own: the saved
+    // due date carries it, so on edit it starts as the month of that date.
+    const [dueMonth, setDueMonth] = useState(new Date().getMonth());
+    const changeDueMonth = (month: number) => {
+        daysEdited.current = true;
+        setDueMonth(month);
+    };
+    const savedMonth = editingBill?.dueDate ? parseDate(editingBill.dueDate).getMonth() : undefined;
 
     // Installment fields
     const [totalInstallments, setTotalInstallments] = useState('');
@@ -115,6 +124,7 @@ export function useBillForm() {
         setTitle(editingBill.title || '');
         setAmount(editingBill.amount || '');
         setDate(editingBill.dueDate ? parseDate(editingBill.dueDate) : new Date());
+        if (editingBill.dueDate) setDueMonth(parseDate(editingBill.dueDate).getMonth());
 
         if (editingBill.category && !CATEGORIES.includes(editingBill.category)) {
             setCategory('Custom');
@@ -159,8 +169,10 @@ export function useBillForm() {
         // A One Time bill's date is picked directly, never worked out from days
         if (occurrence === 'One Time') return;
         // A loaded bill keeps its saved due date until the user changes the days or the occurrence
-        if (daysEdited.current && dueDays.length > 0) setDate(calculateNextDueDate(dueDays, occurrence));
-    }, [dueDays, occurrence]);
+        if (daysEdited.current && dueDays.length > 0) {
+            setDate(calculateNextDueDate(dueDays, occurrence, needsMonth(occurrence) ? dueMonth : undefined));
+        }
+    }, [dueDays, occurrence, dueMonth]);
 
     // Installment end date
     useEffect(() => {
@@ -426,7 +438,8 @@ export function useBillForm() {
         const recurrenceChanged = editingBill && (
             editingBill.occurrence !== occurrence ||
             (occurrence !== 'One Time' &&
-                JSON.stringify([...(editingBill.dueDays || [])].sort((a, b) => a - b)) !== JSON.stringify([...dueDays].sort((a, b) => a - b)))
+                JSON.stringify([...(editingBill.dueDays || [])].sort((a, b) => a - b)) !== JSON.stringify([...dueDays].sort((a, b) => a - b))) ||
+            (needsMonth(occurrence) && savedMonth !== undefined && savedMonth !== dueMonth)
         );
         if (recurrenceChanged) {
             setRecurrenceWarning({ oldType: editingBill.occurrence || '', newType: occurrence });
@@ -445,6 +458,7 @@ export function useBillForm() {
         setRecurrenceWarning(null);
         setOccurrence(editingBill?.occurrence || 'One Time');
         setDueDays(editingBill?.dueDays || []);
+        if (savedMonth !== undefined) setDueMonth(savedMonth);
         if (editingBill?.dueDate) setDate(parseDate(editingBill.dueDate));
         daysEdited.current = false;
     };
@@ -476,6 +490,7 @@ export function useBillForm() {
         customCategory, setCustomCategory,
         occurrence, changeOccurrence,
         dueDays, setDueDays: changeDueDays,
+        dueMonth, changeDueMonth,
         date, changeDate: setDate,
         isPaid, setIsPaid, changeIsPaid, paidLockedReason,
         isCleared, setIsCleared, changeIsCleared,

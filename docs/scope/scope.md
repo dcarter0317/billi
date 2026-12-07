@@ -26,7 +26,8 @@
 | 10    | Honest add bill saves                | Slice 1       | done        |
 | 11    | Delete single payment records        | Slice 1       | planned     |
 | 12    | One Time bill due date               | Slice 1       | in-progress |
-| 13    | Month for quarterly and yearly bills | Slice 1       | planned     |
+| 13    | Month for quarterly and yearly bills | Slice 1       | in-progress |
+| 14    | Keep the chosen day after a short month | Slice 1    | planned     |
 
 ## Foundation
 
@@ -118,12 +119,25 @@ A One Time bill shows a Due Day picker but no date picker. Its due date was alwa
   - [x] Accessibility pass, `utils/AGENTS.md`, regression check on the other eight types — AC-9
 - [ ] Verify it: `/check verify` a One Time bill keeps the exact date, on a phone and on web (web done 2026-12-05; the phone run is still open)
 
-### 13. Month for quarterly and yearly bills · planned (from spec 0005)
+### 13. Month for quarterly and yearly bills · in-progress (from spec 0005)
 
 Every Quarter and Every Year only ask for a day of the month, not which month.
 **Done when:** you have decided whether they need a month, and the form asks for it if so.
 
-- [ ] `/architect` Which month quarterly and yearly bills start in
+- [x] Design: `/architect` Which month quarterly and yearly bills start in [0007](../specs/0007-month-for-quarterly-yearly-bills/index.md)
+- [x] Build it: `/develop` Month for quarterly and yearly bills (code in `utils/billForm.ts`, `hooks/useBillForm.ts`, `app/add-bill.tsx`)
+  - [x] Date math thread: month aware next due date and summary line, checked on fixed dates — AC-3, AC-4, AC-5
+  - [x] Month field end to end: state, field above the day grid, show and hide on occurrence change — AC-1, AC-2, AC-6, AC-8
+  - [x] Edit path: month change counts as a recurrence change, "Change Due Date?" warning, Cancel restores — AC-7
+  - [x] Accessibility, `utils/AGENTS.md`, regression check on the other seven types — AC-9, AC-10
+- [ ] Verify it: `/check verify` a yearly and a quarterly bill land on the chosen month, on a phone and on web
+
+### 14. Keep the chosen day after a short month · planned (from spec 0007)
+
+The repeat math reads the day from the saved due date, so a bill clamped to February 28 stays on the 28th in later months even though the chosen day is 30.
+**Done when:** you have decided whether the repeat code should read the chosen day from `due_days`, and a bill returns to its chosen day after a short month if so.
+
+- [ ] `/architect` Read the chosen day from `due_days` or accept the clamped day (spec follow up from 0007)
 
 ## Slice 2: Notifications & Reminders
 

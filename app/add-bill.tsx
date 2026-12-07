@@ -6,7 +6,7 @@ import { usePreferences } from '../context/UserPreferencesContext';
 import { formatDate } from '../utils/date';
 import { getCurrencySymbol } from '../utils/currency';
 import { CATEGORIES } from '../constants/categories';
-import { OCCURRENCES, OCCURRENCE_GROUPS, OCCURRENCE_INFO, WEEKDAYS, isWeekly, getOrdinalSuffix, describeRecurrence } from '../utils/billForm';
+import { OCCURRENCES, OCCURRENCE_GROUPS, OCCURRENCE_INFO, WEEKDAYS, MONTH_NAMES, isWeekly, needsMonth, getOrdinalSuffix, describeRecurrence } from '../utils/billForm';
 import { useBillForm } from '../hooks/useBillForm';
 import { AmountField } from '../components/bill-form/AmountField';
 import { CountedInput } from '../components/bill-form/CountedInput';
@@ -31,6 +31,7 @@ export default function AddBillScreen() {
     const [showOccurrencePicker, setShowOccurrencePicker] = useState(false);
     const [showCategoryPicker, setShowCategoryPicker] = useState(false);
     const [showDayPicker, setShowDayPicker] = useState(false);
+    const [showMonthPicker, setShowMonthPicker] = useState(false);
     const [showStartDatePicker, setShowStartDatePicker] = useState(false);
     const [showDuePicker, setShowDuePicker] = useState(false);
 
@@ -39,7 +40,7 @@ export default function AddBillScreen() {
     const dueDaysLabel = form.dueDays.length > 0
         ? [...form.dueDays].sort((a, b) => a - b).map(d => weekly ? WEEKDAYS[d] : d + getOrdinalSuffix(d)).join(', ')
         : 'Select days';
-    const recurrenceSummary = describeRecurrence(occurrence, form.dueDays, form.date);
+    const recurrenceSummary = describeRecurrence(occurrence, form.dueDays, form.date, needsMonth(occurrence) ? form.dueMonth : undefined);
 
     return (
         <SafeAreaView style={[styles.container, { backgroundColor: theme.colors.background }]}>
@@ -118,6 +119,14 @@ export default function AddBillScreen() {
                                 </View>
                             ) : (
                                 <View>
+                                    {needsMonth(occurrence) && (
+                                        <PressableField disabled={form.busy}
+                                            label={occurrence === 'Every Year' ? 'Due month' : 'First month'}
+                                            value={MONTH_NAMES[form.dueMonth]}
+                                            icon="calendar-month"
+                                            onPress={() => setShowMonthPicker(true)}
+                                        />
+                                    )}
                                     <PressableField disabled={form.busy}
                                         label={weekly ? 'Repeats On' : 'Due Day'}
                                         value={dueDaysLabel}
@@ -259,6 +268,14 @@ export default function AddBillScreen() {
                     selected={form.category}
                     onSelect={form.changeCategory}
                     onClose={() => setShowCategoryPicker(false)}
+                />
+                <PickerModal
+                    visible={showMonthPicker}
+                    title={occurrence === 'Every Year' ? 'Select Due Month' : 'Select First Month'}
+                    options={MONTH_NAMES}
+                    selected={MONTH_NAMES[form.dueMonth]}
+                    onSelect={name => form.changeDueMonth(MONTH_NAMES.indexOf(name))}
+                    onClose={() => setShowMonthPicker(false)}
                 />
                 <DayPickerModal
                     visible={showDayPicker}
