@@ -26,7 +26,7 @@ The chosen day is not lost. Spec 0007 keeps it in `due_days` (one day for Every 
 - **AC-2**: The chosen day comes from `due_days` only when it holds exactly one value from 1 to 31 and the saved due date's day equals that value or is the last day of its month (a clamp). In any other case (empty `due_days`, several values, or a saved day that is neither) the day is read from the saved due date, as it is today.
 - **AC-3**: After a projected occurrence of a clamped bill is paid (so `due_date` becomes 02-28 or any other clamped date), the occurrences after it still land on the chosen day. No change to the payment code is needed, and `due_days` is never rewritten.
 - **AC-4**: Every Year with chosen day 29 and month February shows 02-28 in a non leap year and 02-29 in a leap year, and never March 1. Other months with a missing day (day 31 in April) use the last day of that month.
-- **AC-5**: Monthly Installments read the day from `installmentStartDate`, so a plan started on the 31st returns to the 31st after a short month. If the start date is missing or empty, the saved due date's day is used. Bi weekly Installments are unchanged.
+- **AC-5**: Monthly Installments read the day from `installmentStartDate`, so a plan started on the 31st returns to the 31st after a short month. If the start date is missing or empty, or the saved due date disagrees with it (a due date the user moved to another day), the saved due date's day is used. Bi weekly Installments are unchanged.
 - **AC-6**: No database change and no form change. A bill that is already clamped in the database corrects its later occurrences on the next load, with no write.
 - **AC-7**: One Time, Every Week, Twice a Week, Every Other Week and Twice a Month produce exactly the same occurrences as before.
 - **AC-8**: `utils/AGENTS.md` describes the new rule, and the 0007 gotcha that says a clamped day stays clamped is removed.
@@ -49,7 +49,7 @@ Add one helper that returns the chosen day for a bill (rule in AC-2 and AC-5), a
 
 **Helper** (in `utils/date.ts`, next to `getBillOccurrencesInInterval`):
 - `getChosenDay(bill, anchor)` returns a number from 1 to 31.
-  - Installments: the day of `installmentStartDate` when it is set, else `anchor.getDate()`.
+  - Installments: the day of `installmentStartDate` when it is set and the saved date agrees with it (same day, or the last day of a short month), else `anchor.getDate()`.
   - Every Month, Every Quarter, Every Year: let `d` be the single `due_days` value (valid 1 to 31). If there is exactly one, and `anchor.getDate()` equals `d` or equals the last day of the anchor's month with `d` larger than that last day, return `d`. Otherwise return `anchor.getDate()`.
 - `clampToMonth(year, month, day)` returns the date with the day limited to the month's length. It replaces the unclamped `new Date(y, month, day)` in the Every Year branch.
 

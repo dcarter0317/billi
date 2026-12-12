@@ -49,6 +49,17 @@ describe('getChosenDay', () => {
         expect(getChosenDay(bill({ ...inst, installmentStartDate: undefined }), anchor(2, 28))).toBe(28);
         expect(getChosenDay(bill({ ...inst, installmentStartDate: '' }), anchor(2, 28))).toBe(28);
     });
+
+    it('trusts the saved date when it disagrees with the Installments start date', () => {
+        const inst = { occurrence: 'Installments' as const, dueDays: [], installmentStartDate: '01-31-2027' };
+        // 15 is neither the start day nor a clamp of it, so the user moved the due date
+        expect(getChosenDay(bill(inst), anchor(2, 15))).toBe(15);
+        // 28 is not the last day of March, so it is not a clamp of 31
+        expect(getChosenDay(bill(inst), anchor(3, 28))).toBe(28);
+        // the same day, and a clamped short month, still read the start day
+        expect(getChosenDay(bill(inst), anchor(3, 31))).toBe(31);
+        expect(getChosenDay(bill(inst), anchor(4, 30))).toBe(31);
+    });
 });
 
 describe('clampToMonth', () => {
@@ -144,6 +155,11 @@ describe('monthly Installments (AC-5)', () => {
     it('uses the saved date day when there is no start date', () => {
         expect(range(plan({ installmentStartDate: undefined }), [2, 1, 2027], [4, 30, 2027]))
             .toEqual(['02-28-2027', '03-28-2027', '04-28-2027']);
+    });
+
+    it('keeps a due date the user moved off the start day', () => {
+        expect(range(plan({ dueDate: '02-15-2027' }), [2, 1, 2027], [5, 31, 2027]))
+            .toEqual(['02-15-2027', '03-15-2027', '04-15-2027', '05-15-2027']);
     });
 
     it('leaves bi weekly plans alone', () => {

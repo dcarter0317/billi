@@ -124,18 +124,21 @@ export const clampToMonth = (year: number, month: number, day: number): Date =>
  * The day of the month a repeating bill should land on (spec 0008). A short month clamps the saved
  * due date (the 30th becomes February 28), so the repeat must not copy the clamped day.
  * Installments read the installment start date, which is never clamped.
- * Every Month, Quarter and Year read the one day in `dueDays`, but only while the saved date agrees
- * with it (the same day, or the last day of a month too short for it). Otherwise the saved date's day wins.
+ * Every Month, Quarter and Year read the one day in `dueDays`.
+ * Either way the chosen day only counts while the saved date agrees with it (the same day, or the last
+ * day of a month too short for it). Otherwise the saved date's day wins, so a due date the user moved
+ * is not undone.
  */
 export const getChosenDay = (bill: Pick<Bill, 'occurrence' | 'dueDays' | 'installmentStartDate'>, anchor: Date): number => {
     const anchorDay = anchor.getDate();
+    let chosen: number | undefined;
     if (bill.occurrence === 'Installments') {
-        return bill.installmentStartDate ? parseDate(bill.installmentStartDate).getDate() : anchorDay;
+        chosen = bill.installmentStartDate ? parseDate(bill.installmentStartDate).getDate() : undefined;
+    } else {
+        const days = bill.dueDays ?? [];
+        chosen = days.length === 1 ? days[0] : undefined;
     }
-    const days = bill.dueDays ?? [];
-    if (days.length !== 1) return anchorDay;
-    const chosen = days[0];
-    if (!Number.isInteger(chosen) || chosen < 1 || chosen > 31) return anchorDay;
+    if (chosen === undefined || !Number.isInteger(chosen) || chosen < 1 || chosen > 31) return anchorDay;
     const lastDay = daysInMonth(anchor.getFullYear(), anchor.getMonth());
     if (anchorDay === chosen || (chosen > lastDay && anchorDay === lastDay)) return chosen;
     return anchorDay;
