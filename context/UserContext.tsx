@@ -168,8 +168,8 @@ export function UserProvider({ children }: { children: ReactNode }) {
     // Set the token provider in an effect to avoid render-time side effects
     useEffect(() => {
         if (session) {
-            setSupabaseTokenProvider(() => {
-                return session.getToken({ template: 'supabase' });
+            setSupabaseTokenProvider((opts) => {
+                return session.getToken({ template: 'supabase', skipCache: opts?.skipCache });
             });
         }
     }, [session]);

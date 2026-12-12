@@ -17,7 +17,8 @@ if (!supabaseAnonKey) {
 
 
 // Initialization guard for Clerk token provider
-let getClerkToken: (() => Promise<string | null>) | null = null;
+type TokenProvider = (opts?: { skipCache?: boolean }) => Promise<string | null>;
+let getClerkToken: TokenProvider | null = null;
 let isTokenProviderInitialized = false;
 let initializationResolvers: Array<() => void> = [];
 
@@ -73,26 +74,32 @@ const customFetch = async (url: string, options: any = {}) => {
         throw new Error('[Supabase] Attempted request before Clerk token provider initialization.');
     }
 
-    const headers = new Headers(options.headers || {});
-    headers.set('apikey', supabaseAnonKey);
+    if (!getClerkToken) {
+        throw new Error('[Supabase] No Clerk token provider set. Request aborted.');
+    }
+    const provider = getClerkToken;
 
-    if (getClerkToken) {
+    const send = async (skipCache: boolean) => {
+        let token: string | null;
         try {
-            const token = await getClerkToken();
-            if (token) {
-                headers.set('Authorization', `Bearer ${token}`);
-            } else {
-                throw new Error('[Supabase] Clerk token provider returned null/undefined. Request aborted.');
-            }
+            token = await provider({ skipCache });
         } catch (tokenErr) {
             throw new Error('[Supabase] Failed to get Clerk token: ' + tokenErr);
         }
-    } else {
-        throw new Error('[Supabase] No Clerk token provider set. Request aborted.');
-    }
+        if (!token) {
+            throw new Error('[Supabase] Clerk token provider returned null/undefined. Request aborted.');
+        }
+        const headers = new Headers(options.headers || {});
+        headers.set('apikey', supabaseAnonKey);
+        headers.set('Authorization', `Bearer ${token}`);
+        return fetch(url, { ...options, headers });
+    };
 
-    options.headers = headers;
-    return fetch(url, options);
+    const response = await send(false);
+    // Clerk may hand back a cached JWT that has since expired (e.g. after the
+    // device slept or its clock jumped). Retry once with a freshly minted token.
+    if (response.status === 401) return send(true);
+    return response;
 };
 
 export const supabase = createClient(supabaseUrl, supabaseAnonKey, {
@@ -110,7 +117,7 @@ export const supabase = createClient(supabaseUrl, supabaseAnonKey, {
 /**
  * Sets the function used to fetch the current Clerk JWT.
  */
-export const setSupabaseTokenProvider = (provider: () => Promise<string | null>) => {
+export const setSupabaseTokenProvider = (provider: TokenProvider) => {
     getClerkToken = provider;
     isTokenProviderInitialized = true;
     initializationResolvers.forEach((resolve) => resolve());
