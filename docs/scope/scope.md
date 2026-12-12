@@ -90,13 +90,13 @@ Spec 0002 adds a `delete_bill` database function, but the repo ignores `*.sql`, 
 - `bills.user_id` and `transactions.user_id` allow empty; consider `not null`
 - Generate TypeScript types from the schema to replace hand written row types
 
-### 10. Honest add bill saves · done
+### 10. Honest add bill saves · in progress
 
 The add bill screen showed "Bill added" even when the add failed (the false success was fixed in PR #8; this item finishes it with a clear add error and the unsaved changes prompt).
 **Done when:** a failed add shows a real error and keeps the form, and leaving a filled form asks first.
 
-- [x] `/develop` Honest add bill saves · code in `hooks/useBillForm.ts` (`ADD_FAILED_MESSAGE`, the unsaved changes guard now covers add)
-- [x] `/check verify` failed adds are visible (web run 2026-12-06; Android back, iOS swipe, tab close warning and a successful retry add not run)
+- [x] `/develop` Honest add bill saves · code in `hooks/useBillForm.ts` (`describeSaveFailure` picks the error message, the unsaved changes guard now covers add with a baseline taken on the first render)
+- [ ] `/check verify` failed adds are visible (web run 2026-12-06 passed; still to run: Android back, iOS swipe, tab close warning and a successful retry add)
 
 ### 11. Delete single payment records · needs a decision
 
