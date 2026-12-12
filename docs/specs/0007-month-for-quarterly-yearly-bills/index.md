@@ -95,7 +95,7 @@ Tracer Bullet (from the scope header): the first task is a thin thread from the 
 
 **Negative / tradeoffs**:
 - One more field on the form for two types.
-- Later occurrences use the day of the saved `due_date`. A bill clamped to the 28th in February keeps the 28th in later months, even though `due_days` holds 30. This is a limit of the existing repeat math, not new, and is flagged in Follow-up.
+- Later occurrences used the day of the saved `due_date`, so a bill clamped to the 28th in February kept the 28th. Fixed by spec 0008.
 - A quarterly bill picked in a month that has already passed this cycle starts at the next cycle month, so the chosen month and the saved month can differ. The summary line shows the real next due date to make this visible.
 
 **Neutral**:
@@ -103,6 +103,6 @@ Tracer Bullet (from the scope header): the first task is a thin thread from the 
 
 ## Follow-up
 
-- [ ] Repeat math uses the saved date's day, so a bill clamped to a short month stays on the clamped day in later months. Decide whether the repeat code should read `due_days` for the intended day (its own small fix).
+- [x] Repeat math uses the saved date's day, so a bill clamped to a short month stays on the clamped day in later months. Fixed in spec 0008 (the repeat reads the chosen day).
 - [x] `utils/AGENTS.md` day rules note needs the month rule once this ships (included in build task 4).
 - [ ] Scope row 13 should list the build tasks above once this spec is confirmed.

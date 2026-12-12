@@ -27,7 +27,9 @@
 | 11    | Delete single payment records        | Slice 1       | planned     |
 | 12    | One Time bill due date               | Slice 1       | in-progress |
 | 13    | Month for quarterly and yearly bills | Slice 1       | in-progress |
-| 14    | Keep the chosen day after a short month | Slice 1    | planned     |
+| 14    | Keep the chosen day after a short month | Slice 1    | in-progress |
+| 15    | Twice a Month reads both chosen days | Slice 1       | planned     |
+| 16    | Every Other Week skips weeks at a clock change | Slice 1 | planned     |
 
 ## Foundation
 
@@ -49,7 +51,7 @@ Already built and stable. Auth via Clerk, database via Supabase, Expo + React Na
 - [x] Verify it: `/check verify` bill creation works and feels smooth
 - [x] Test it: `/test` Enhanced bill creation · `utils/validation.test.ts` (AC-1, AC-2, AC-3, AC-4, AC-5, AC-6, AC-7, AC-11)
 - [x] Design: `/architect` Bill editing and deletion [0002](../specs/0002-bill-edit-delete/index.md)
-- [ ] Build it: `/develop` Bill editing and deletion
+- [x] Build it: `/develop` Bill editing and deletion
   - [x] Delete foundation (database function, context delete with rollback, shared dialog on the Bills list) — AC-1, AC-3, AC-4, AC-5, AC-11
   - [x] Delete everywhere and dialog detail (payment count, installments line, accessibility, History, edit screen button) — AC-1, AC-2, AC-5, AC-10, AC-13
   - [x] Honest edit saves (updateBill throws, hasLoaded, real error messages, bill no longer exists) — AC-7, AC-8, AC-10, AC-11
@@ -97,7 +99,7 @@ The add bill screen showed "Bill added" even when the add failed (the false succ
 **Done when:** a failed add shows a real error and keeps the form, and leaving a filled form asks first.
 
 - [x] `/develop` Honest add bill saves · code in `hooks/useBillForm.ts` (`describeSaveFailure` picks the error message, the unsaved changes guard now covers add with a baseline taken on the first render)
-- [ ] `/check verify` failed adds are visible (web run 2026-12-06 passed; still to run: Android back, iOS swipe, tab close warning and a successful retry add)
+- [ ] `/check verify` failed adds are visible (web run 2026-12-06 passed; Android back passed 2026-12-12 on emulator API 36: back on a filled add form shows "Discard changes?", Keep editing keeps the text, Discard returns Home with no bill created; still to run: iOS swipe, tab close warning and a successful retry add)
 
 ### 11. Delete single payment records · needs a decision
 
@@ -132,12 +134,32 @@ Every Quarter and Every Year only ask for a day of the month, not which month.
   - [x] Accessibility, `utils/AGENTS.md`, regression check on the other seven types — AC-9, AC-10
 - [ ] Verify it: `/check verify` a yearly and a quarterly bill land on the chosen month, on a phone and on web
 
-### 14. Keep the chosen day after a short month · planned (from spec 0007)
+### 14. Keep the chosen day after a short month · in-progress (from spec 0007)
 
 The repeat math reads the day from the saved due date, so a bill clamped to February 28 stays on the 28th in later months even though the chosen day is 30.
-**Done when:** you have decided whether the repeat code should read the chosen day from `due_days`, and a bill returns to its chosen day after a short month if so.
+**Done when:** a bill returns to its chosen day after a short month, and a yearly Feb 29 bill never lands on March 1.
 
-- [ ] `/architect` Read the chosen day from `due_days` or accept the clamped day (spec follow up from 0007)
+- [x] Design: `/architect` Read the chosen day from `due_days` or accept the clamped day [0008](../specs/0008-keep-chosen-day-after-short-month.md)
+- [x] Build it: `/develop` Keep the chosen day after a short month (code in `utils/date.ts`, tests in `utils/date.test.ts`)
+  - [x] Chosen day thread: `getChosenDay`, `clampToMonth`, Every Month, first tests — AC-1, AC-2, AC-3
+  - [x] Every Quarter and Every Year (Feb 29 fix) — AC-1, AC-4
+  - [x] Monthly Installments read the start date's day — AC-5
+  - [x] Regression on unchanged types, docs, spec 0007 follow up — AC-6, AC-7, AC-8
+- [ ] Verify it: `/check verify` a bill set for the 30th returns to the 30th after February, on a phone and on web
+
+### 15. Twice a Month reads both chosen days · planned (from spec 0008)
+
+Twice a Month builds its second day as the first day plus 15 and ignores `due_days`.
+**Done when:** you have decided whether it should read both chosen days, and it does if so.
+
+- [ ] `/architect` Read both chosen days for Twice a Month (spec follow up from 0008)
+
+### 16. Every Other Week skips weeks at a clock change · planned (from spec 0008)
+
+`getBillOccurrencesInInterval` decides which weeks count for Every Other Week from a millisecond difference, so the spring daylight saving change (an hour lost) tips the whole day count down by one. In a March 2027 check a Monday bill started 03-01 showed 03-01 and 03-22 instead of 03-01, 03-15 and 03-29. It was there before spec 0008 and was only found while writing its tests.
+**Done when:** Every Other Week shows the same weeks all year, across both clock changes.
+
+- [ ] `/architect` Count Every Other Week parity in calendar days, not milliseconds (found while building 0008)
 
 ## Slice 2: Notifications & Reminders
 
