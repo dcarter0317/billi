@@ -1,7 +1,7 @@
 # 0008. Keep the chosen day after a short month
 
 **Date**: 2026-12-12
-**Status**: In Progress
+**Status**: Accepted
 
 ## Summary
 

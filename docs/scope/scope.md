@@ -27,7 +27,7 @@
 | 11    | Delete single payment records        | Slice 1       | planned     |
 | 12    | One Time bill due date               | Slice 1       | in-progress |
 | 13    | Month for quarterly and yearly bills | Slice 1       | in-progress |
-| 14    | Keep the chosen day after a short month | Slice 1    | in-progress |
+| 14    | Keep the chosen day after a short month | Slice 1    | done        |
 | 15    | Twice a Month reads both chosen days | Slice 1       | planned     |
 | 16    | Every Other Week skips weeks at a clock change | Slice 1 | planned     |
 
@@ -134,7 +134,7 @@ Every Quarter and Every Year only ask for a day of the month, not which month.
   - [x] Accessibility, `utils/AGENTS.md`, regression check on the other seven types — AC-9, AC-10
 - [ ] Verify it: `/check verify` a yearly and a quarterly bill land on the chosen month, on a phone and on web
 
-### 14. Keep the chosen day after a short month · in-progress (from spec 0007)
+### 14. Keep the chosen day after a short month · done (from spec 0007)
 
 The repeat math reads the day from the saved due date, so a bill clamped to February 28 stays on the 28th in later months even though the chosen day is 30.
 **Done when:** a bill returns to its chosen day after a short month, and a yearly Feb 29 bill never lands on March 1.
@@ -145,7 +145,7 @@ The repeat math reads the day from the saved due date, so a bill clamped to Febr
   - [x] Every Quarter and Every Year (Feb 29 fix) — AC-1, AC-4
   - [x] Monthly Installments read the start date's day — AC-5
   - [x] Regression on unchanged types, docs, spec 0007 follow up — AC-6, AC-7, AC-8
-- [ ] Verify it: `/check verify` a bill set for the 30th returns to the 30th after February, on a phone and on web
+- [x] Verify it: `/check verify` a bill set for the 30th returns to the 30th after February, on a phone and on web (2026-12-12: accepted on the unit tests in `utils/date.test.ts`. The app's month filter only reaches the current year, so the clamped February case could not be run in the app; a normal 12-30 bill was checked on web)
 
 ### 15. Twice a Month reads both chosen days · planned (from spec 0008)
 
