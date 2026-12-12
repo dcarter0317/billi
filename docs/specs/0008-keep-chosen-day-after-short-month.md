@@ -104,7 +104,7 @@ Tracer Bullet (from the scope header): thread the rule through one type end to e
 
 ## Follow-up
 
-- [ ] Twice a Month builds its second day as the first day plus 15 and ignores `due_days`. Decide whether it should read both chosen days (its own spec).
+- [x] Twice a Month builds its second day as the first day plus 15 and ignores `due_days`. Decided 2026-12-12: it reads both chosen days, in spec [0009](0009-twice-a-month-reads-both-days.md), which changes AC-7 only for bills with two valid chosen days.
 - [ ] After this ships, tick the clamp follow up in spec 0007 and update the gotcha in its Consequences.
 
 ## Verification

@@ -28,7 +28,7 @@
 | 12    | One Time bill due date               | Slice 1       | in-progress |
 | 13    | Month for quarterly and yearly bills | Slice 1       | in-progress |
 | 14    | Keep the chosen day after a short month | Slice 1    | done        |
-| 15    | Twice a Month reads both chosen days | Slice 1       | planned     |
+| 15    | Twice a Month reads both chosen days | Slice 1       | done        |
 | 16    | Every Other Week skips weeks at a clock change | Slice 1 | planned     |
 
 ## Foundation
@@ -147,12 +147,14 @@ The repeat math reads the day from the saved due date, so a bill clamped to Febr
   - [x] Regression on unchanged types, docs, spec 0007 follow up — AC-6, AC-7, AC-8
 - [x] Verify it: `/check verify` a bill set for the 30th returns to the 30th after February, on a phone and on web (2026-12-12: accepted on the unit tests in `utils/date.test.ts`. The app's month filter only reaches the current year, so the clamped February case could not be run in the app; a normal 12-30 bill was checked on web)
 
-### 15. Twice a Month reads both chosen days · planned (from spec 0008)
+### 15. Twice a Month reads both chosen days · done (from spec 0008)
 
 Twice a Month builds its second day as the first day plus 15 and ignores `due_days`.
 **Done when:** you have decided whether it should read both chosen days, and it does if so.
 
-- [ ] `/architect` Read both chosen days for Twice a Month (spec follow up from 0008)
+- [x] Design: `/architect` Read both chosen days for Twice a Month [0009](../specs/0009-twice-a-month-reads-both-days.md) (decided 2026-12-12: read both, with the old rule as the fallback)
+- [x] Build it: `/develop` Twice a Month reads both chosen days (`getChosenDays` and the Twice a Month loop in `utils/date.ts`, tests in `utils/date.test.ts`)
+- [x] Verify it: accepted on the unit tests in `utils/date.test.ts` (2026-12-12), for the same reason as item 14: the short month dates cannot be shown in the app yet
 
 ### 16. Every Other Week skips weeks at a clock change · planned (from spec 0008)
 
