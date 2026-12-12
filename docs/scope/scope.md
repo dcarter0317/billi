@@ -14,7 +14,7 @@
 | —     | Database & API (Supabase)            | Foundation    | existing    |
 | —     | Core UI framework & theming          | Foundation    | existing    |
 | —     | Design system (React Native Paper)   | Foundation    | existing    |
-| 1     | Enhanced bill creation & validation  | Slice 1       | in-progress |
+| 1     | Enhanced bill creation & validation  | Slice 1       | done        |
 | 2     | Edit and delete bills                | Slice 1       | done        |
 | 3     | Bill status management               | Slice 1       | in-progress |
 | 4     | Pay period recurrence clarity        | Slice 1       | in-progress |
@@ -47,7 +47,7 @@ Already built and stable. Auth via Clerk, database via Supabase, Expo + React Na
   - [x] Installment UX (auto-calculation, cross-field validation) — AC-5, AC-6
   - [x] Save flow & error handling (form validation before submit, loading states, retry logic, confirmation dialogs) — AC-8, AC-9, AC-10
 - [x] Verify it: `/check verify` bill creation works and feels smooth
-- [ ] Test it: `/test` Enhanced bill creation
+- [x] Test it: `/test` Enhanced bill creation · `utils/validation.test.ts` (AC-1, AC-2, AC-3, AC-4, AC-5, AC-6, AC-7, AC-11)
 - [x] Design: `/architect` Bill editing and deletion [0002](../specs/0002-bill-edit-delete/index.md)
 - [ ] Build it: `/develop` Bill editing and deletion
   - [x] Delete foundation (database function, context delete with rollback, shared dialog on the Bills list) — AC-1, AC-3, AC-4, AC-5, AC-11
