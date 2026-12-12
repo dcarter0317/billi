@@ -20,12 +20,12 @@ import {
     calculateNextDueDate,
     calculateInstallmentEndDate,
 } from '../utils/billForm';
+import { describeSaveFailure } from '../utils/saveError';
 
 type ValidatedField = 'title' | 'amount' | 'category' | 'notes';
 
 export const EDIT_PAID_LOCKED_MESSAGE = 'To turn Paid off, use the Paid switch on the Bills list, so its payment record is handled too.';
 export const ADD_RECORD_FAILED_MESSAGE = "Bill added as unpaid, because its payment couldn't be saved. Mark it paid from the Bills list.";
-export const SAVE_FAILED_MESSAGE = "Couldn't save your changes. Check your connection and try again.";
 export const NOT_FOUND_MESSAGE = 'This bill no longer exists';
 
 /** State, validation and saving for the add and edit bill screen. */
@@ -249,21 +249,27 @@ export function useBillForm() {
         }
     })();
 
-    // Capture the baseline once the fill effects have settled (each change restarts the wait)
+    // Edit: capture the baseline once the fill effects have settled (each change restarts the wait).
+    // Add: the baseline is the blank form, taken on the first render, so there is nothing to wait for
+    // and any typed or picked value counts as a change.
+    const blankSnapshot = useRef<string | null>(null);
+    if (!isEdit && blankSnapshot.current === null) blankSnapshot.current = snapshot;
+    const baselineReady = isEdit && !!editingBill;
     useEffect(() => {
-        if (!isEdit || !editingBill || baseline !== null) return;
+        if (!baselineReady || baseline !== null) return;
         const timer = setTimeout(() => setBaseline(snapshot), 50);
         return () => clearTimeout(timer);
-    }, [isEdit, editingBill, baseline, snapshot]);
+    }, [baselineReady, baseline, snapshot]);
 
-    // Until the baseline is captured the form is locked (a split second), so an edit made in
-    // that window can never become the "unchanged" baseline and slip past the discard prompt
-    const settling = isEdit && !!editingBill && baseline === null;
+    // Edit only: until the baseline is captured the form is locked (a split second), so an edit made
+    // in that window can never become the "unchanged" baseline and slip past the discard prompt
+    const settling = baselineReady && baseline === null;
+    const activeBaseline = isEdit ? baseline : blankSnapshot.current;
 
     // The bills are still loading, so the bill is not known yet: saving now would report it missing
     const loadingBill = isEdit && !editingBill && !hasLoaded;
 
-    const isDirty = isEdit && baseline !== null && snapshot !== baseline;
+    const isDirty = activeBaseline !== null && snapshot !== activeBaseline;
     const guardLeaving = isDirty && !saved && !allowLeave;
 
     usePreventRemove(guardLeaving, ({ data }) => {
@@ -384,7 +390,7 @@ export function useBillForm() {
                 handleNotFound();
             } else {
                 console.error('Failed to save bill:', error);
-                showSnackbar(isEdit ? SAVE_FAILED_MESSAGE : 'Failed to save bill', 'error');
+                showSnackbar(describeSaveFailure(error, isEdit), 'error');
             }
         } finally {
             submitting.current = false;

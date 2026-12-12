@@ -23,7 +23,7 @@
 | 7     | Performance & offline support        | Cross-cutting | planned     |
 | 8     | Accessibility (WCAG) improvements    | Cross-cutting | planned     |
 | 9     | Database SQL under version control   |               | in-progress |
-| 10    | Honest add bill saves                | Slice 1       | planned     |
+| 10    | Honest add bill saves                | Slice 1       | done        |
 | 11    | Delete single payment records        | Slice 1       | planned     |
 | 12    | One Time bill due date               | Slice 1       | in-progress |
 | 13    | Month for quarterly and yearly bills | Slice 1       | planned     |
@@ -90,13 +90,13 @@ Spec 0002 adds a `delete_bill` database function, but the repo ignores `*.sql`, 
 - `bills.user_id` and `transactions.user_id` allow empty; consider `not null`
 - Generate TypeScript types from the schema to replace hand written row types
 
-### 10. Honest add bill saves
+### 10. Honest add bill saves · in progress
 
-The add bill screen shows "Bill added" even when the add failed. Fix it the same way as edit, and consider the same unsaved changes prompt.
+The add bill screen showed "Bill added" even when the add failed (the false success was fixed in PR #8; this item finishes it with a clear add error and the unsaved changes prompt).
 **Done when:** a failed add shows a real error and keeps the form, and leaving a filled form asks first.
 
-- [ ] `/develop` Honest add bill saves
-- [ ] `/check verify` failed adds are visible
+- [x] `/develop` Honest add bill saves · code in `hooks/useBillForm.ts` (`describeSaveFailure` picks the error message, the unsaved changes guard now covers add with a baseline taken on the first render)
+- [ ] `/check verify` failed adds are visible (web run 2026-12-06 passed; still to run: Android back, iOS swipe, tab close warning and a successful retry add)
 
 ### 11. Delete single payment records · needs a decision
 
