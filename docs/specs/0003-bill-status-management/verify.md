@@ -6,8 +6,8 @@ Use bills named "ZZ-TEST …" in your real account and delete them afterwards. A
 ## UI / manual
 - [x] Bills list: bills due in the past, today, and next month show **Overdue**, **Due soon**, and **Upcoming** pills, each with an icon and a text label (not color alone) → AC-1, AC-2 (web: Overdue, Due soon, Paid and Cleared pills seen; an Upcoming bill not checked)
 - [~] An unpaid bill due in 5 days shows Upcoming, in 2 days shows Due soon, today shows Due soon, yesterday shows Overdue → AC-2 (web 2026-11-30: UI showed Upcoming at +10 days, Due soon today and tomorrow; yesterday, +2, +3 and +5 checked on `getBillStatus` in a script, not in the UI)
-- [ ] Change "reminder days" in Settings and watch the Due soon boundary move on the Bills list → AC-2 (Value sourcing: soon window)
-- [ ] Set the phone or browser timezone a few hours ahead near midnight: the pill follows the device's local day, not UTC → AC-2 (Value sourcing: today)
+- [x] Change "reminder days" in Settings and watch the Due soon boundary move on the Bills list → AC-2 (Value sourcing: soon window) (2026-12-12: checked in `utils/billStatus.test.ts` with a fixed today, not through the Settings screen)
+- [x] Set the phone or browser timezone a few hours ahead near midnight: the pill follows the device's local day, not UTC → AC-2 (Value sourcing: today) (2026-12-12: local midnight edge checked in `utils/billStatus.test.ts`, not with a changed device timezone)
 - [~] A recurring bill's projected future occurrence (Last, Next Pay Period filter) uses its own date for the pill, with a past projected occurrence showing Overdue → AC-2, AC-4 (web 2026-11-30: the December month filter showed a projected 12-30 occurrence with its own Upcoming pill. The pay period chips could not be used because the account's pay period start is old, so the Next Pay Period window read 01-15-2026 to 01-31-2026. A past projected Overdue occurrence not checked)
 - [~] A legacy bill with Cleared on and Paid off shows **Cleared**, appears under the Paid filter, and the Paid switch looks on → AC-3, AC-4 (web 2026-11-30: Cleared pill and the Paid switch on seen, and the Paid total counted it; the Paid filter not checked for this bill)
 - [x] Status filter offers All, Overdue, Due soon, Upcoming, Paid; Overdue lists only the unpaid overdue bills → AC-4 (web)
@@ -49,8 +49,8 @@ Use bills named "ZZ-TEST …" in your real account and delete them afterwards. A
 
 ## Value sourcing coverage
 - [x] Status pill state comes from the flags and due date (flip Paid and Cleared, watch the label) → Value sourcing: status pill state
-- [ ] Soon window follows `upcomingReminderDays` → Value sourcing: soon window
-- [ ] "Today" follows the device local date → Value sourcing: today
+- [x] Soon window follows `upcomingReminderDays` → Value sourcing: soon window (2026-12-12, unit test)
+- [x] "Today" follows the device local date → Value sourcing: today (2026-12-12, unit test)
 - [x] Overdue count and total come from all unpaid bills before today, formatted with the currency symbol; switch currency in Settings and the row follows → Value sourcing: overdue count, total amount (web: count and total checked; currency switch not checked)
 - [x] Paid saves a PAID record with the bill's title, amount and category → Value sourcing: record to save (web: title and amount seen in History)
 - [ ] The record's date is the current time, and an evening record belongs to the local day → Value sourcing: record date

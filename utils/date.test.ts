@@ -1,0 +1,189 @@
+import { describe, expect, it } from 'vitest';
+import type { Bill } from '../context/BillContext';
+import { clampToMonth, formatDate, getBillOccurrencesInInterval, getChosenDay } from './date';
+
+// Spec 0008: repeats keep the chosen day after a short month.
+const bill = (over: Partial<Bill>): Bill => ({
+    id: 'b1',
+    title: 'Test',
+    amount: '10',
+    dueDate: '01-30-2027',
+    isPaid: false,
+    isCleared: false,
+    category: 'Other',
+    occurrence: 'Every Month',
+    dueDays: [30],
+    ...over,
+});
+
+const range = (b: Bill, startMdY: [number, number, number], endMdY: [number, number, number]) =>
+    getBillOccurrencesInInterval(
+        b,
+        new Date(startMdY[2], startMdY[0] - 1, startMdY[1]),
+        new Date(endMdY[2], endMdY[0] - 1, endMdY[1]),
+    ).map(formatDate);
+
+describe('getChosenDay', () => {
+    const anchor = (m: number, d: number, y = 2027) => new Date(y, m - 1, d);
+
+    it('reads the single due_days day when the saved date is that day or a clamp of it', () => {
+        expect(getChosenDay(bill({ dueDays: [30] }), anchor(1, 30))).toBe(30);
+        expect(getChosenDay(bill({ dueDays: [30] }), anchor(2, 28))).toBe(30);
+        expect(getChosenDay(bill({ dueDays: [31] }), anchor(4, 30))).toBe(31);
+    });
+
+    it('falls back to the saved date day when due_days is empty, has several values, or disagrees', () => {
+        expect(getChosenDay(bill({ dueDays: [] }), anchor(2, 28))).toBe(28);
+        expect(getChosenDay(bill({ dueDays: undefined }), anchor(2, 28))).toBe(28);
+        expect(getChosenDay(bill({ dueDays: [15, 30] }), anchor(2, 28))).toBe(28);
+        expect(getChosenDay(bill({ dueDays: [15] }), anchor(3, 20))).toBe(20);
+        // 28 is not the last day of March, so it is not a clamp of 30
+        expect(getChosenDay(bill({ dueDays: [30] }), anchor(3, 28))).toBe(28);
+        expect(getChosenDay(bill({ dueDays: [0] }), anchor(3, 20))).toBe(20);
+        expect(getChosenDay(bill({ dueDays: [32] }), anchor(3, 20))).toBe(20);
+    });
+
+    it('reads Installments from the start date, else the saved date', () => {
+        const inst = { occurrence: 'Installments' as const, dueDays: [] };
+        expect(getChosenDay(bill({ ...inst, installmentStartDate: '01-31-2027' }), anchor(2, 28))).toBe(31);
+        expect(getChosenDay(bill({ ...inst, installmentStartDate: undefined }), anchor(2, 28))).toBe(28);
+        expect(getChosenDay(bill({ ...inst, installmentStartDate: '' }), anchor(2, 28))).toBe(28);
+    });
+
+    it('trusts the saved date when it disagrees with the Installments start date', () => {
+        const inst = { occurrence: 'Installments' as const, dueDays: [], installmentStartDate: '01-31-2027' };
+        // 15 is neither the start day nor a clamp of it, so the user moved the due date
+        expect(getChosenDay(bill(inst), anchor(2, 15))).toBe(15);
+        // 28 is not the last day of March, so it is not a clamp of 31
+        expect(getChosenDay(bill(inst), anchor(3, 28))).toBe(28);
+        // the same day, and a clamped short month, still read the start day
+        expect(getChosenDay(bill(inst), anchor(3, 31))).toBe(31);
+        expect(getChosenDay(bill(inst), anchor(4, 30))).toBe(31);
+    });
+});
+
+describe('clampToMonth', () => {
+    it('limits the day to the month length, leap years included', () => {
+        expect(formatDate(clampToMonth(2027, 1, 30))).toBe('02-28-2027');
+        expect(formatDate(clampToMonth(2028, 1, 30))).toBe('02-29-2028');
+        expect(formatDate(clampToMonth(2027, 3, 31))).toBe('04-30-2027');
+        expect(formatDate(clampToMonth(2027, 2, 31))).toBe('03-31-2027');
+    });
+});
+
+describe('Every Month keeps the chosen day (AC-1, AC-3)', () => {
+    it('returns to the 30th after February', () => {
+        const b = bill({ dueDate: '02-28-2027' });
+        expect(range(b, [2, 1, 2027], [5, 31, 2027])).toEqual(['02-28-2027', '03-30-2027', '04-30-2027', '05-30-2027']);
+    });
+
+    it('shows February 29 in a leap year', () => {
+        const b = bill({ dueDate: '01-30-2028' });
+        expect(range(b, [1, 1, 2028], [3, 31, 2028])).toEqual(['01-30-2028', '02-29-2028', '03-30-2028']);
+    });
+
+    it('keeps the 31st through 30 day months', () => {
+        const b = bill({ dueDate: '01-31-2027', dueDays: [31] });
+        expect(range(b, [1, 1, 2027], [5, 31, 2027])).toEqual([
+            '01-31-2027', '02-28-2027', '03-31-2027', '04-30-2027', '05-31-2027',
+        ]);
+    });
+
+    it('still lands on the chosen day after a clamped occurrence was paid (saved date is the clamp)', () => {
+        // The bill was advanced to 02-28 by paying; due_days still says 30.
+        const b = bill({ dueDate: '02-28-2027', isPaid: true });
+        expect(range(b, [3, 1, 2027], [4, 30, 2027])).toEqual(['03-30-2027', '04-30-2027']);
+    });
+});
+
+describe('fallback to the saved date (AC-2, AC-6)', () => {
+    it('behaves as before with empty or several due_days', () => {
+        expect(range(bill({ dueDate: '02-28-2027', dueDays: [] }), [2, 1, 2027], [4, 30, 2027]))
+            .toEqual(['02-28-2027', '03-28-2027', '04-28-2027']);
+        expect(range(bill({ dueDate: '02-28-2027', dueDays: [15, 30] }), [2, 1, 2027], [4, 30, 2027]))
+            .toEqual(['02-28-2027', '03-28-2027', '04-28-2027']);
+    });
+
+    it('trusts the saved date when due_days disagrees with it', () => {
+        expect(range(bill({ dueDate: '03-20-2027', dueDays: [15] }), [3, 1, 2027], [5, 31, 2027]))
+            .toEqual(['03-20-2027', '04-20-2027', '05-20-2027']);
+    });
+});
+
+describe('Every Quarter (AC-1)', () => {
+    it('returns to the 30th after a short month', () => {
+        const b = bill({ occurrence: 'Every Quarter', dueDate: '02-28-2027' });
+        expect(range(b, [2, 1, 2027], [11, 30, 2027])).toEqual(['02-28-2027', '05-30-2027', '08-30-2027', '11-30-2027']);
+    });
+});
+
+describe('Every Year (AC-4)', () => {
+    const yearly = (dueDate: string) => bill({ occurrence: 'Every Year', dueDate, dueDays: [29] });
+
+    it('stays in February in a non leap year and uses the 29th in a leap year', () => {
+        expect(range(yearly('02-28-2027'), [1, 1, 2027], [12, 31, 2029])).toEqual(['02-28-2027', '02-29-2028', '02-28-2029']);
+    });
+
+    it('never rolls over to March 1', () => {
+        const result = range(yearly('02-29-2028'), [1, 1, 2028], [12, 31, 2031]);
+        expect(result).toEqual(['02-29-2028', '02-28-2029', '02-28-2030', '02-28-2031']);
+        expect(result.some(d => d.startsWith('03-'))).toBe(false);
+    });
+
+    it('clamps day 31 in a 30 day month', () => {
+        const b = bill({ occurrence: 'Every Year', dueDate: '04-30-2027', dueDays: [31] });
+        expect(range(b, [1, 1, 2027], [12, 31, 2028])).toEqual(['04-30-2027', '04-30-2028']);
+    });
+});
+
+describe('monthly Installments (AC-5)', () => {
+    const plan = (over: Partial<Bill> = {}) =>
+        bill({
+            occurrence: 'Installments',
+            dueDays: [],
+            installmentRecurrence: 'monthly',
+            installmentStartDate: '01-31-2027',
+            installmentEndDate: '06-30-2027',
+            dueDate: '02-28-2027',
+            ...over,
+        });
+
+    it('returns to the 31st after a short month', () => {
+        expect(range(plan(), [2, 1, 2027], [5, 31, 2027])).toEqual(['02-28-2027', '03-31-2027', '04-30-2027', '05-31-2027']);
+    });
+
+    it('uses the saved date day when there is no start date', () => {
+        expect(range(plan({ installmentStartDate: undefined }), [2, 1, 2027], [4, 30, 2027]))
+            .toEqual(['02-28-2027', '03-28-2027', '04-28-2027']);
+    });
+
+    it('keeps a due date the user moved off the start day', () => {
+        expect(range(plan({ dueDate: '02-15-2027' }), [2, 1, 2027], [5, 31, 2027]))
+            .toEqual(['02-15-2027', '03-15-2027', '04-15-2027', '05-15-2027']);
+    });
+
+    it('leaves bi weekly plans alone', () => {
+        const b = plan({ installmentRecurrence: 'bi-weekly', installmentStartDate: '01-31-2027', dueDate: '02-14-2027' });
+        expect(range(b, [2, 1, 2027], [3, 15, 2027])).toEqual(['02-14-2027', '02-28-2027', '03-14-2027']);
+    });
+});
+
+describe('other types are unchanged (AC-7)', () => {
+    it('One Time returns its own date only', () => {
+        const b = bill({ occurrence: 'One Time', isRecurring: false, dueDate: '02-28-2027', dueDays: [] });
+        expect(range(b, [1, 1, 2027], [12, 31, 2027])).toEqual(['02-28-2027']);
+    });
+
+    it('Every Week and Every Other Week follow the weekday', () => {
+        const wk = bill({ occurrence: 'Every Week', dueDate: '03-01-2027', dueDays: [1] });
+        expect(range(wk, [3, 1, 2027], [3, 22, 2027])).toEqual(['03-01-2027', '03-08-2027', '03-15-2027', '03-22-2027']);
+        // January, so no daylight saving change falls inside the range
+        const bi = bill({ occurrence: 'Every Other Week', dueDate: '01-04-2027', dueDays: [1] });
+        expect(range(bi, [1, 4, 2027], [2, 1, 2027])).toEqual(['01-04-2027', '01-18-2027', '02-01-2027']);
+    });
+
+    it('Twice a Month is still first day and first day plus 15', () => {
+        const b = bill({ occurrence: 'Twice a Month', dueDate: '03-05-2027', dueDays: [5, 20] });
+        expect(range(b, [3, 1, 2027], [4, 30, 2027])).toEqual(['03-05-2027', '03-20-2027', '04-05-2027', '04-20-2027']);
+    });
+});

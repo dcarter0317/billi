@@ -114,6 +114,36 @@ export function getAnchorMonthRange(anchorDate: Date, offset = 0): { start: Date
 
 
 
+const daysInMonth = (year: number, month: number) => new Date(year, month + 1, 0).getDate();
+
+/** The date in the given month with the day limited to that month's length (day 31 in April is April 30). */
+export const clampToMonth = (year: number, month: number, day: number): Date =>
+    new Date(year, month, Math.min(day, daysInMonth(year, month)));
+
+/**
+ * The day of the month a repeating bill should land on (spec 0008). A short month clamps the saved
+ * due date (the 30th becomes February 28), so the repeat must not copy the clamped day.
+ * Installments read the installment start date, which is never clamped.
+ * Every Month, Quarter and Year read the one day in `dueDays`.
+ * Either way the chosen day only counts while the saved date agrees with it (the same day, or the last
+ * day of a month too short for it). Otherwise the saved date's day wins, so a due date the user moved
+ * is not undone.
+ */
+export const getChosenDay = (bill: Pick<Bill, 'occurrence' | 'dueDays' | 'installmentStartDate'>, anchor: Date): number => {
+    const anchorDay = anchor.getDate();
+    let chosen: number | undefined;
+    if (bill.occurrence === 'Installments') {
+        chosen = bill.installmentStartDate ? parseDate(bill.installmentStartDate).getDate() : undefined;
+    } else {
+        const days = bill.dueDays ?? [];
+        chosen = days.length === 1 ? days[0] : undefined;
+    }
+    if (chosen === undefined || !Number.isInteger(chosen) || chosen < 1 || chosen > 31) return anchorDay;
+    const lastDay = daysInMonth(anchor.getFullYear(), anchor.getMonth());
+    if (anchorDay === chosen || (chosen > lastDay && anchorDay === lastDay)) return chosen;
+    return anchorDay;
+};
+
 /**
  * Returns all occurrences of a bill that fall within the given [start, end] interval.
  */
@@ -139,28 +169,25 @@ export const getBillOccurrencesInInterval = (bill: Bill, start: Date, end: Date)
     if (occurrence === 'Every Year') {
         const yearStart = s.getFullYear();
         const yearEnd = e.getFullYear();
+        const chosenDay = getChosenDay(bill, a);
         for (let y = yearStart; y <= yearEnd; y++) {
-            const candidate = new Date(y, a.getMonth(), a.getDate());
+            const candidate = clampToMonth(y, a.getMonth(), chosenDay);
             if (candidate >= s && candidate <= e && candidate >= a) {
                 results.push(candidate);
             }
         }
     } else if (occurrence === 'Every Quarter') {
-        const anchorDay = a.getDate();
+        const anchorDay = getChosenDay(bill, a);
         let candidate = new Date(a);
         while (candidate <= e) {
             if (candidate >= s && candidate >= a) {
                 results.push(new Date(candidate));
             }
-            // Move month then clamp to anchor day
-            const targetMonth = candidate.getMonth() + 3;
-            candidate.setDate(1);
-            candidate.setMonth(targetMonth);
-            const daysInMonth = new Date(candidate.getFullYear(), candidate.getMonth() + 1, 0).getDate();
-            candidate.setDate(Math.min(anchorDay, daysInMonth));
+            // Move three months then clamp to the chosen day
+            candidate = clampToMonth(candidate.getFullYear(), candidate.getMonth() + 3, anchorDay);
         }
     } else if (occurrence === 'Every Month' || occurrence === 'Installments') {
-        const anchorDay = a.getDate();
+        const anchorDay = getChosenDay(bill, a);
         let candidate = new Date(a);
         const instEndDate = bill.installmentEndDate ? parseDate(bill.installmentEndDate) : undefined;
         const instRecurrence = occurrence === 'Installments' ? (bill.installmentRecurrence || 'monthly') : 'monthly';
@@ -174,11 +201,7 @@ export const getBillOccurrencesInInterval = (bill: Bill, start: Date, end: Date)
                 candidate.setDate(candidate.getDate() + 14);
             } else {
                 // Monthly with clamping
-                const targetMonth = candidate.getMonth() + 1;
-                candidate.setDate(1);
-                candidate.setMonth(targetMonth);
-                const daysInMonth = new Date(candidate.getFullYear(), candidate.getMonth() + 1, 0).getDate();
-                candidate.setDate(Math.min(anchorDay, daysInMonth));
+                candidate = clampToMonth(candidate.getFullYear(), candidate.getMonth() + 1, anchorDay);
             }
         }
     } else if (occurrence === 'Twice a Month') {
