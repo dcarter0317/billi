@@ -29,7 +29,7 @@
 | 13    | Month for quarterly and yearly bills | Slice 1       | in-progress |
 | 14    | Keep the chosen day after a short month | Slice 1    | done        |
 | 15    | Twice a Month reads both chosen days | Slice 1       | done        |
-| 16    | Every Other Week skips weeks at a clock change | Slice 1 | planned     |
+| 16    | Every Other Week skips weeks at a clock change | Slice 1 | done        |
 
 ## Foundation
 
@@ -156,12 +156,16 @@ Twice a Month builds its second day as the first day plus 15 and ignores `due_da
 - [x] Build it: `/develop` Twice a Month reads both chosen days (`getChosenDays` and the Twice a Month loop in `utils/date.ts`, tests in `utils/date.test.ts`)
 - [x] Verify it: accepted on the unit tests in `utils/date.test.ts` (2026-12-12), for the same reason as item 14: the short month dates cannot be shown in the app yet
 
-### 16. Every Other Week skips weeks at a clock change · planned (from spec 0008)
+### 16. Every Other Week skips weeks at a clock change · done (from spec 0008)
 
 `getBillOccurrencesInInterval` decides which weeks count for Every Other Week from a millisecond difference, so the spring daylight saving change (an hour lost) tips the whole day count down by one. In a March 2027 check a Monday bill started 03-01 showed 03-01 and 03-22 instead of 03-01, 03-15 and 03-29. It was there before spec 0008 and was only found while writing its tests.
 **Done when:** Every Other Week shows the same weeks all year, across both clock changes.
 
-- [ ] `/architect` Count Every Other Week parity in calendar days, not milliseconds (found while building 0008)
+- [x] Design: `/architect` Count Every Other Week parity in calendar days, not milliseconds [0010](../specs/0010-every-other-week-counts-calendar-days.md)
+- [x] Build it: `/develop` Every Other Week counts calendar days (code in `utils/date.ts`, tests in `utils/date.test.ts`)
+  - [x] Use `daysBetween` for the parity check — AC-1, AC-2, AC-3, AC-4, AC-5, AC-6
+  - [x] Tests across both clock changes under `America/New_York` — AC-1, AC-2, AC-3, AC-4
+  - [x] `utils/AGENTS.md` note — AC-7
 
 ## Slice 2: Notifications & Reminders
 
