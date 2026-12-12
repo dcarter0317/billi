@@ -99,7 +99,7 @@ The add bill screen showed "Bill added" even when the add failed (the false succ
 **Done when:** a failed add shows a real error and keeps the form, and leaving a filled form asks first.
 
 - [x] `/develop` Honest add bill saves · code in `hooks/useBillForm.ts` (`describeSaveFailure` picks the error message, the unsaved changes guard now covers add with a baseline taken on the first render)
-- [ ] `/check verify` failed adds are visible (web run 2026-12-06 passed; Android back passed 2026-12-12 on emulator API 36: back on a filled add form shows "Discard changes?", Keep editing keeps the text, Discard returns Home with no bill created; still to run: iOS swipe, tab close warning and a successful retry add)
+- [x] `/check verify` failed adds are visible (web run 2026-12-06 passed; Android back passed 2026-12-12 on emulator API 36: back on a filled add form shows "Discard changes?", Keep editing keeps the text, Discard returns Home with no bill created; iOS swipe passed 2026-12-12 on iPhone 17 simulator (iOS 26.5): dragging the filled add sheet down shows "Discard changes?" and the sheet stays open, Keep editing keeps the text, Discard returns to Bills with the Paid Total unchanged at $3813.82; tab close warning passed 2026-12-12 on web in Chrome: no warning on a pristine add form, and with a payee typed the page blocks leaving with the browser's "Leave site?" dialog; successful retry add passed 2026-12-12 on web: with the first save forced to fail, a red banner said to try again and the form kept its details, then the retry saved exactly one bill, and the test bill was deleted afterwards)
 
 ### 11. Delete single payment records · needs a decision
 
