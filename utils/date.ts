@@ -183,12 +183,8 @@ export const getBillOccurrencesInInterval = (bill: Bill, start: Date, end: Date)
             if (candidate >= s && candidate >= a) {
                 results.push(new Date(candidate));
             }
-            // Move month then clamp to anchor day
-            const targetMonth = candidate.getMonth() + 3;
-            candidate.setDate(1);
-            candidate.setMonth(targetMonth);
-            const daysInMonth = new Date(candidate.getFullYear(), candidate.getMonth() + 1, 0).getDate();
-            candidate.setDate(Math.min(anchorDay, daysInMonth));
+            // Move three months then clamp to the chosen day
+            candidate = clampToMonth(candidate.getFullYear(), candidate.getMonth() + 3, anchorDay);
         }
     } else if (occurrence === 'Every Month' || occurrence === 'Installments') {
         const anchorDay = getChosenDay(bill, a);
@@ -205,11 +201,7 @@ export const getBillOccurrencesInInterval = (bill: Bill, start: Date, end: Date)
                 candidate.setDate(candidate.getDate() + 14);
             } else {
                 // Monthly with clamping
-                const targetMonth = candidate.getMonth() + 1;
-                candidate.setDate(1);
-                candidate.setMonth(targetMonth);
-                const daysInMonth = new Date(candidate.getFullYear(), candidate.getMonth() + 1, 0).getDate();
-                candidate.setDate(Math.min(anchorDay, daysInMonth));
+                candidate = clampToMonth(candidate.getFullYear(), candidate.getMonth() + 1, anchorDay);
             }
         }
     } else if (occurrence === 'Twice a Month') {
