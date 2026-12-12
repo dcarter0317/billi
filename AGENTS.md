@@ -2,8 +2,8 @@
 
 ## Stack
 
-- **Language / Runtime**: TypeScript 5.9, React 19, React Native 0.81, Node.js with npm
-- **Framework**: Expo ~54, Expo Router v6 (file-based routing)
+- **Language / Runtime**: TypeScript 6.0, React 19, React Native 0.86, Node.js with npm
+- **Framework**: Expo ~57, Expo Router v57 (file-based routing)
 - **UI**: React Native Paper (Material Design 3), Lucide React Native (icons), Expo Linear Gradient
 - **Key dependencies**: Clerk (@clerk/clerk-expo) for auth, Supabase for database, React Native Reanimated v4, React Native Gifted Charts (pie charts), React Native Draggable FlatList
 - **Package manager**: npm
@@ -43,7 +43,7 @@ npm run lint
 npm run db:start   # also db:stop, db:reset, db:new, db:check, db:push, db:drift
 
 # Test
-# No test suite is configured yet (no test script in package.json)
+npm test   # Vitest, runs *.test.ts files beside the source (utils/)
 ```
 
 ## Specs

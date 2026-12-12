@@ -1,6 +1,6 @@
 import React, { createContext, useContext, useState, ReactNode, useEffect } from 'react';
 import { useColorScheme } from 'react-native';
-import { getItemAsync, setItemAsync } from 'expo-secure-store';
+import { readStored, writeStored } from '../services/localStorage';
 import * as LocalAuthentication from 'expo-local-authentication';
 import { supabase, waitForInitialization } from '../services/supabase';
 import { useUser } from './UserContext';
@@ -105,7 +105,7 @@ export function UserPreferencesProvider({ children }: { children: ReactNode }) {
                 }
 
                 // 2. Fallback to local
-                const saved = await getItemAsync(PREFERENCES_KEY);
+                const saved = await readStored(PREFERENCES_KEY);
                 let localOrComputedPrefs = preferences;
                 if (saved) {
                     const parsed = JSON.parse(saved);
@@ -161,7 +161,7 @@ export function UserPreferencesProvider({ children }: { children: ReactNode }) {
     // Internal utility functions (using function keyword for hoisting safety)
     async function savePrefsHelper(newPrefs: UserPreferences) {
         try {
-            await setItemAsync(PREFERENCES_KEY, JSON.stringify(newPrefs));
+            await writeStored(PREFERENCES_KEY, JSON.stringify(newPrefs));
 
             if (isSignedIn && user) {
                 // Fetch existing email to avoid overwriting a real email with a relay one

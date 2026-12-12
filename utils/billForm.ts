@@ -91,10 +91,22 @@ export function toggleDueDay(dueDays: number[], day: number, occurrence: string)
 const joinWords = (parts: string[]): string =>
     parts.length <= 2 ? parts.join(' and ') : `${parts.slice(0, -1).join(', ')}, and ${parts[parts.length - 1]}`;
 
+export const MONTH_NAMES = [
+    'January', 'February', 'March', 'April', 'May', 'June',
+    'July', 'August', 'September', 'October', 'November', 'December',
+];
+
+/** True when the form asks for a month (spec 0007): Every Year and Every Quarter. */
+export const needsMonth = (occurrence: string): boolean =>
+    occurrence === 'Every Year' || occurrence === 'Every Quarter';
+
+/** The four months of a quarterly cycle (0 to 11), the chosen first month then each third month after it. */
+const quarterMonths = (first: number): number[] => [0, 3, 6, 9].map(step => (first + step) % 12);
+
 export const FULL_WEEKDAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
 
 /** Plain words for what the bill will do, shown under the due day field. Pure, so it can be checked without the UI. */
-export function describeRecurrence(occurrence: string, dueDays: number[], nextDue: Date): string {
+export function describeRecurrence(occurrence: string, dueDays: number[], nextDue: Date, month?: number): string {
     const required = getRequiredDayCount(occurrence);
     const days = [...dueDays].sort((a, b) => a - b);
     if (occurrence === 'Installments') return '';
@@ -111,17 +123,39 @@ export function describeRecurrence(occurrence: string, dueDays: number[], nextDu
         case 'Twice a Week': return `Repeats every week on ${weekdays}.${next}`;
         case 'Every Month': return `Repeats on the ${monthDays} of every month.${next}`;
         case 'Twice a Month': return `Repeats on the ${monthDays} of every month.${next}`;
-        case 'Every Quarter': return `Repeats on the ${monthDays} every 3 months.${next}`;
-        case 'Every Year': return `Repeats on the ${monthDays} once a year.${next}`;
+        case 'Every Quarter':
+            if (month !== undefined) return `Repeats on the ${monthDays} in ${joinWords(quarterMonths(month).map(m => MONTH_NAMES[m]))}.${next}`;
+            return `Repeats on the ${monthDays} every 3 months.${next}`;
+        case 'Every Year':
+            if (month !== undefined) return `Repeats on the ${monthDays} of ${MONTH_NAMES[month]} once a year.${next}`;
+            return `Repeats on the ${monthDays} once a year.${next}`;
         default: return '';
     }
 }
 
-/** Next due date for the chosen days. Monthly style bills pick the next matching day, rolling into next month once the chosen days have passed. */
-export function calculateNextDueDate(days: number[], occurrence: string): Date {
-    const today = new Date();
+/**
+ * Next due date for the chosen days. Monthly style bills pick the next matching day, rolling into next month once the chosen days have passed.
+ * With a month (0 to 11, spec 0007) Every Year and Every Quarter start in that month: the earliest date that is
+ * today or later in the chosen month (Every Year) or in the cycle months (Every Quarter). Days past the end of a short month clamp.
+ * `today` defaults to now so the math can be checked on fixed dates.
+ */
+export function calculateNextDueDate(days: number[], occurrence: string, month?: number, today: Date = new Date()): Date {
     const next = new Date(today);
     const sorted = [...days].sort((a, b) => a - b);
+
+    if (month !== undefined && needsMonth(occurrence)) {
+        const startOfToday = new Date(today.getFullYear(), today.getMonth(), today.getDate());
+        const months = occurrence === 'Every Year' ? [month] : quarterMonths(month);
+        const candidates: Date[] = [];
+        for (const year of [today.getFullYear(), today.getFullYear() + 1]) {
+            for (const m of months) {
+                const lastDay = new Date(year, m + 1, 0).getDate();
+                candidates.push(new Date(year, m, Math.min(sorted[0], lastDay)));
+            }
+        }
+        candidates.sort((a, b) => a.getTime() - b.getTime());
+        return candidates.find(d => d >= startOfToday) ?? candidates[candidates.length - 1];
+    }
 
     if (isWeekly(occurrence)) {
         const currentDay = today.getDay();

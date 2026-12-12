@@ -14,7 +14,7 @@ interface Props {
 /** Read only input that opens a picker when tapped. */
 export function PressableField({ label, value, icon, onPress, disabled }: Props) {
     return (
-        <TouchableOpacity onPress={onPress} activeOpacity={0.7} disabled={disabled}>
+        <TouchableOpacity onPress={onPress} activeOpacity={0.7} disabled={disabled} accessibilityRole="button" accessibilityLabel={`${label}, ${value}`}>
             <View pointerEvents="none">
                 <TextInput
                     label={label}
@@ -22,7 +22,9 @@ export function PressableField({ label, value, icon, onPress, disabled }: Props)
                     mode="outlined"
                     style={formStyles.input}
                     editable={false}
-                    right={<TextInput.Icon icon={icon} />}
+                    // The whole field is the button. Paper's icon is a button too, and web cannot nest one button
+                    // in another, so it is turned into a plain, unfocusable image here.
+                    right={<TextInput.Icon icon={icon} accessibilityRole="none" focusable={false} />}
                 />
             </View>
         </TouchableOpacity>

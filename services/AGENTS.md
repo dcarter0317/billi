@@ -10,6 +10,7 @@ Centralized setup and configuration for external services: Clerk for authenticat
 |---|---|
 | `clerk.ts` | Clerk client setup, publishable key, token cache configuration |
 | `supabase.ts` | Supabase client init, token provider pattern, session initialization |
+| `localStorage.ts` | `readStored` and `writeStored` for non secret app data (user preferences): secure store on phones, browser localStorage on web, where `expo-secure-store` has no native module and every call throws |
 | `notifications.ts` | Local bill reminder scheduling, notification permission, Android channel |
 
 ## Conventions
