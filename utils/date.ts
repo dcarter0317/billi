@@ -145,6 +145,23 @@ export const getChosenDay = (bill: Pick<Bill, 'occurrence' | 'dueDays' | 'instal
 };
 
 /**
+ * The two days of the month a Twice a Month bill should land on (spec 0009), in order.
+ * Reads the two distinct days in `dueDays`, but only while the saved date agrees with one of them (the same
+ * day, or the last day of a month too short for it). Otherwise it keeps the old rule: the saved date's day
+ * and that day plus 15 (minus 15 past the 15th).
+ */
+export const getChosenDays = (bill: Pick<Bill, 'dueDays'>, anchor: Date): number[] => {
+    const anchorDay = anchor.getDate();
+    const legacy = () => [anchorDay, anchorDay + 15 > 30 ? anchorDay - 15 : anchorDay + 15].sort((x, y) => x - y);
+    const days = bill.dueDays ?? [];
+    if (days.length !== 2 || days[0] === days[1]) return legacy();
+    if (!days.every(d => Number.isInteger(d) && d >= 1 && d <= 31)) return legacy();
+    const lastDay = daysInMonth(anchor.getFullYear(), anchor.getMonth());
+    const agrees = days.some(d => d === anchorDay || (d > lastDay && anchorDay === lastDay));
+    return agrees ? [...days].sort((x, y) => x - y) : legacy();
+};
+
+/**
  * Returns all occurrences of a bill that fall within the given [start, end] interval.
  */
 export const getBillOccurrencesInInterval = (bill: Bill, start: Date, end: Date): Date[] => {
@@ -205,20 +222,18 @@ export const getBillOccurrencesInInterval = (bill: Bill, start: Date, end: Date)
             }
         }
     } else if (occurrence === 'Twice a Month') {
-        const d1 = a.getDate();
-        const d2 = (d1 + 15) > 30 ? (d1 - 15) : (d1 + 15);
-        const days = [d1, d2].sort((x, y) => x - y);
+        const days = getChosenDays(bill, a);
 
         let curr = new Date(s.getFullYear(), s.getMonth(), 1);
         const loopEnd = new Date(e.getFullYear(), e.getMonth() + 1, 1);
 
         while (curr < loopEnd) {
+            // Two days that clamp to the same last day of a short month are one occurrence, not two
+            const seen = new Set<number>();
             for (const d of days) {
-                const candidate = new Date(curr.getFullYear(), curr.getMonth(), d);
-                // Clamp to last day of month
-                if (candidate.getMonth() !== curr.getMonth()) {
-                    candidate.setDate(0);
-                }
+                const candidate = clampToMonth(curr.getFullYear(), curr.getMonth(), d);
+                if (seen.has(candidate.getDate())) continue;
+                seen.add(candidate.getDate());
                 if (candidate >= s && candidate <= e && candidate >= a) {
                     results.push(candidate);
                 }

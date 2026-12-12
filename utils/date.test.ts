@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Bill } from '../context/BillContext';
-import { clampToMonth, formatDate, getBillOccurrencesInInterval, getChosenDay } from './date';
+import { clampToMonth, formatDate, getBillOccurrencesInInterval, getChosenDay, getChosenDays } from './date';
 
 // Spec 0008: repeats keep the chosen day after a short month.
 const bill = (over: Partial<Bill>): Bill => ({
@@ -182,8 +182,69 @@ describe('other types are unchanged (AC-7)', () => {
         expect(range(bi, [1, 4, 2027], [2, 1, 2027])).toEqual(['01-04-2027', '01-18-2027', '02-01-2027']);
     });
 
-    it('Twice a Month is still first day and first day plus 15', () => {
-        const b = bill({ occurrence: 'Twice a Month', dueDate: '03-05-2027', dueDays: [5, 20] });
+    it('Twice a Month without two chosen days is still first day and first day plus 15', () => {
+        const b = bill({ occurrence: 'Twice a Month', dueDate: '03-05-2027', dueDays: [] });
         expect(range(b, [3, 1, 2027], [4, 30, 2027])).toEqual(['03-05-2027', '03-20-2027', '04-05-2027', '04-20-2027']);
+    });
+});
+
+// Spec 0009: Twice a Month reads both chosen days.
+describe('getChosenDays', () => {
+    const anchor = (m: number, d: number, y = 2027) => new Date(y, m - 1, d);
+    const twice = (dueDays: number[]) => bill({ occurrence: 'Twice a Month', dueDays });
+
+    it('reads both days in order when the saved date is one of them', () => {
+        expect(getChosenDays(twice([1, 20]), anchor(3, 20))).toEqual([1, 20]);
+        expect(getChosenDays(twice([1, 20]), anchor(3, 1))).toEqual([1, 20]);
+        expect(getChosenDays(twice([25, 10]), anchor(3, 25))).toEqual([10, 25]);
+    });
+
+    it('accepts a clamped saved date', () => {
+        expect(getChosenDays(twice([15, 30]), anchor(2, 28))).toEqual([15, 30]);
+    });
+
+    it('falls back to the saved day and that day plus 15 without two valid chosen days', () => {
+        expect(getChosenDays(twice([]), anchor(3, 5))).toEqual([5, 20]);
+        expect(getChosenDays(twice([5]), anchor(3, 5))).toEqual([5, 20]);
+        expect(getChosenDays(twice([5, 10, 20]), anchor(3, 5))).toEqual([5, 20]);
+        expect(getChosenDays(twice([5, 5]), anchor(3, 5))).toEqual([5, 20]);
+        expect(getChosenDays(twice([0, 40]), anchor(3, 5))).toEqual([5, 20]);
+        expect(getChosenDays(twice([1.5, 20]), anchor(3, 20))).toEqual([5, 20]);
+        expect(getChosenDays(twice([25, 10]), anchor(3, 25))).toEqual([10, 25]);
+    });
+
+    it('falls back when the saved date is none of the chosen days', () => {
+        expect(getChosenDays(twice([1, 20]), anchor(3, 8))).toEqual([8, 23]);
+        // 28 is not the last day of March, so it is not a clamp of 30
+        expect(getChosenDays(twice([15, 30]), anchor(3, 28))).toEqual([13, 28]);
+    });
+});
+
+describe('Twice a Month reads both chosen days (spec 0009)', () => {
+    const twice = (over: Partial<Bill>) => bill({ occurrence: 'Twice a Month', ...over });
+
+    it('uses a second day that is not 15 days after the first', () => {
+        const b = twice({ dueDate: '03-01-2027', dueDays: [1, 20] });
+        expect(range(b, [3, 1, 2027], [4, 30, 2027])).toEqual(['03-01-2027', '03-20-2027', '04-01-2027', '04-20-2027']);
+    });
+
+    it('is the same whichever of the two days the saved date is on', () => {
+        const b = twice({ dueDate: '03-20-2027', dueDays: [1, 20] });
+        expect(range(b, [3, 1, 2027], [4, 30, 2027])).toEqual(['03-20-2027', '04-01-2027', '04-20-2027']);
+    });
+
+    it('returns to the chosen day after a short month', () => {
+        const b = twice({ dueDate: '01-15-2027', dueDays: [15, 30] });
+        expect(range(b, [2, 1, 2027], [3, 31, 2027])).toEqual(['02-15-2027', '02-28-2027', '03-15-2027', '03-30-2027']);
+    });
+
+    it('shows one occurrence when both days clamp to the same last day', () => {
+        const b = twice({ dueDate: '01-30-2027', dueDays: [30, 31] });
+        expect(range(b, [2, 1, 2027], [3, 31, 2027])).toEqual(['02-28-2027', '03-30-2027', '03-31-2027']);
+    });
+
+    it('keeps the old dates for a bill saved with a day that disagrees with its days', () => {
+        const b = twice({ dueDate: '03-08-2027', dueDays: [1, 20] });
+        expect(range(b, [3, 1, 2027], [4, 30, 2027])).toEqual(['03-08-2027', '03-23-2027', '04-08-2027', '04-23-2027']);
     });
 });
