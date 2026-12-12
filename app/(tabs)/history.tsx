@@ -1,9 +1,8 @@
-import React, { useState, useMemo } from 'react';
-import { View, ScrollView, StyleSheet, TouchableOpacity } from 'react-native';
+import React, { useState, useMemo, useCallback } from 'react';
+import { View, ScrollView, StyleSheet } from 'react-native';
 import { Text, Card, useTheme, Avatar, IconButton, ActivityIndicator } from 'react-native-paper';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useFocusEffect } from "expo-router/react-navigation";
-import { useRouter } from 'expo-router';
 import { useBills, Bill } from '../../context/BillContext';
 import { parseDate, formatDate } from '../../utils/date';
 import { supabase } from '../../services/supabase';
@@ -19,7 +18,6 @@ import { DeleteBillDialog } from '../../components/DeleteBillDialog';
 
 export default function HistoryScreen() {
     const theme = useTheme();
-    const router = useRouter();
     const { bills, transactionsVersion } = useBills();
     const deleteFlow = useDeleteBill();
     const { user, isSignedIn } = useUser();
@@ -30,7 +28,7 @@ export default function HistoryScreen() {
     const [transactions, setTransactions] = useState<Transaction[]>([]);
     const [loading, setLoading] = useState(false);
 
-    const fetchTransactions = async () => {
+    const fetchTransactions = useCallback(async () => {
         if (!isSignedIn || !user) return;
         setLoading(true);
         try {
@@ -49,13 +47,15 @@ export default function HistoryScreen() {
         } finally {
             setLoading(false);
         }
-    };
+    }, [isSignedIn, user]);
 
     // Refetch on focus, and whenever payment records changed (a bill was deleted, or a record removed)
     useFocusEffect(
         React.useCallback(() => {
             fetchTransactions();
-        }, [isSignedIn, user, transactionsVersion])
+        // transactionsVersion is a refetch trigger only; it is not read inside the callback
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+        }, [fetchTransactions, transactionsVersion])
     );
 
     const { settledBills, paidTotal } = useMemo(() => {

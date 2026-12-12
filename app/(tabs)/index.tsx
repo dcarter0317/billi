@@ -1,4 +1,4 @@
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useCallback } from 'react';
 import { View, ScrollView, StyleSheet, TouchableOpacity } from 'react-native';
 import { ChevronRight } from 'lucide-react-native';
 import { Text, Card, useTheme, Button, Avatar, IconButton, Icon } from 'react-native-paper';
@@ -28,10 +28,11 @@ export default function HomeScreen() {
     const currencySymbol = getCurrencySymbol(preferences.currency);
 
     const [transactions, setTransactions] = useState<Transaction[]>([]);
-    const [loadingTransactions, setLoadingTransactions] = useState(false);
+    const [, setLoadingTransactions] = useState(false);
 
-    const fetchTransactions = async () => {
-        if (!user) return;
+    const userId = user?.id;
+    const fetchTransactions = useCallback(async () => {
+        if (!userId) return;
         setLoadingTransactions(true);
         try {
             const { data, error } = await supabase
@@ -46,16 +47,16 @@ export default function HomeScreen() {
         } finally {
             setLoadingTransactions(false);
         }
-    };
+    }, [userId]);
 
     useFocusEffect(
         React.useCallback(() => {
             fetchTransactions();
-        }, [user?.id])
+        }, [fetchTransactions])
     );
 
     // Unified logic: First filter bills by period AND search AND category, then derive stats
-    const { upcomingBills, settledBills, totalDue, paidTotal, paidLabel } = useMemo(() => {
+    const { upcomingBills, totalDue, paidTotal, paidLabel } = useMemo(() => {
         const upcoming: Bill[] = [];
         
         bills.forEach((bill: Bill) => {

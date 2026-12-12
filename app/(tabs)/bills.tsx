@@ -1,5 +1,5 @@
 import React, { useMemo, useRef, useState } from 'react';
-import { View, StyleSheet, TouchableOpacity, Switch, KeyboardAvoidingView, Platform, Alert, ScrollView, Pressable } from 'react-native';
+import { View, StyleSheet, Switch, KeyboardAvoidingView, Platform, Alert, Pressable } from 'react-native';
 import { Text, Card, useTheme, FAB, IconButton, Checkbox, Button, Portal, Avatar, Snackbar } from 'react-native-paper';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';

@@ -1,12 +1,12 @@
 import React, { useState } from 'react';
 import { View, StyleSheet, KeyboardAvoidingView, Platform, TouchableWithoutFeedback, Keyboard } from 'react-native';
-import { Text, TextInput, Button, useTheme, Card, Avatar } from 'react-native-paper';
+import { Text, TextInput, Button, useTheme, Avatar } from 'react-native-paper';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useUser } from '../context/UserContext';
 
 export default function WelcomeScreen() {
     const theme = useTheme();
-    const { user, updateUser } = useUser();
+    const { updateUser } = useUser();
     const [name, setName] = useState('');
     const [loading, setLoading] = useState(false);
 

@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { View, StyleSheet, ScrollView, TouchableOpacity, Alert, Platform } from 'react-native';
+import { View, StyleSheet, ScrollView, TouchableOpacity, Alert } from 'react-native';
 import { Text, TextInput, Button, Avatar, useTheme, Switch, List, Menu, PaperProvider } from 'react-native-paper';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
@@ -43,7 +43,7 @@ export default function ProfileScreen() {
             await updateUser({ name, avatar });
             Alert.alert("Success", "Profile updated successfully.");
             router.back();
-        } catch (error) {
+        } catch {
             Alert.alert("Error", "Failed to update profile.");
         } finally {
             setIsSaving(false);
@@ -87,7 +87,7 @@ export default function ProfileScreen() {
                         try {
                             await signOut();
                             // Clerk handles the redirect
-                        } catch (err) {
+                        } catch {
                             Alert.alert("Error", "Failed to sign out. Please try again.");
                         }
                     }

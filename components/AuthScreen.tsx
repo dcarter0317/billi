@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import { View, StyleSheet, KeyboardAvoidingView, Platform, ScrollView, TouchableOpacity } from 'react-native';
 import { Text, TextInput, Button, useTheme, Card, Avatar, Divider } from 'react-native-paper';
 import { useSignIn, useSignUp, useOAuth } from '@clerk/clerk-expo';
-import { Mail, Lock, User, ArrowRight, Github } from 'lucide-react-native';
+import { Mail, Lock, User, ArrowRight } from 'lucide-react-native';
 import * as WebBrowser from "expo-web-browser";
 import * as Linking from 'expo-linking';
 

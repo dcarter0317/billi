@@ -14,14 +14,12 @@ import {
     Moon,
     Bell,
     ShieldCheck,
-    CircleUser,
     LogOut,
     ChevronRight,
     DollarSign,
     Info,
     FileText,
     Trash2,
-    Lock,
     Sun,
     Monitor
 } from 'lucide-react-native';
