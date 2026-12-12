@@ -107,6 +107,14 @@ Tracer Bullet (from the scope header): thread the rule through one type end to e
 - [ ] Twice a Month builds its second day as the first day plus 15 and ignores `due_days`. Decide whether it should read both chosen days (its own spec).
 - [ ] After this ships, tick the clamp follow up in spec 0007 and update the gotcha in its Consequences.
 
+## Verification
+
+Decision 2026-12-12: verified by unit tests only, not by a run in the app. The repeat dates this spec changes fall in February and March 2027, and the app cannot show them today: the Select Month filter always uses the current year, the pay period filters reach only one period either side of today, and paying a bill does not advance its due date unless a future occurrence is shown to pay. A run in the app would need a faked clock or waiting until late February, and the logic is a pure date function, so the unit tests carry the proof.
+
+- `utils/date.test.ts` (142 tests passing across the suite on `main`) covers AC-1 and AC-3 (Every Month and Every Quarter return to the 30th after February, including after a clamped occurrence was paid), AC-4 (a Feb 29 yearly bill stays in February in a non leap year), AC-5 (a plan started on the 31st returns to the 31st, and a due date the user moved keeps its day) and AC-7 (other types unchanged).
+- Web on 2026-12-12: a monthly bill on the 30th saves with "Repeats on the 30th of every month. Next due 12-30-2026." (the form side only; the test bill was deleted afterwards).
+- Not run: the phone and web `/check verify` from the PR test plan. Revisit in late February 2027 if a run on the real clock is wanted.
+
 ## Rationale
 
 **Chosen**: Option 1, read the chosen day with a safe fallback. It meets the one thing the follow up asked for using data that is already saved and trusted, so there is no migration and no form work.
