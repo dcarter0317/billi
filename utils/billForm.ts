@@ -103,7 +103,7 @@ export const needsMonth = (occurrence: string): boolean =>
 /** The four months of a quarterly cycle (0 to 11), the chosen first month then each third month after it. */
 const quarterMonths = (first: number): number[] => [0, 3, 6, 9].map(step => (first + step) % 12);
 
-export const FULL_WEEKDAYS =['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+export const FULL_WEEKDAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
 
 /** Plain words for what the bill will do, shown under the due day field. Pure, so it can be checked without the UI. */
 export function describeRecurrence(occurrence: string, dueDays: number[], nextDue: Date, month?: number): string {

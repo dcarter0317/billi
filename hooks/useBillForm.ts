@@ -168,6 +168,9 @@ export function useBillForm() {
     useEffect(() => {
         // A One Time bill's date is picked directly, never worked out from days
         if (occurrence === 'One Time') return;
+        // An Installments bill is dated by its start date (add) or keeps its current due date (edit),
+        // so switching to it must not reset the date to today
+        if (occurrence === 'Installments') return;
         // A loaded bill keeps its saved due date until the user changes the days or the occurrence
         if (!daysEdited.current) return;
         // With no days picked there is nothing to work out, so drop the date left over from the
@@ -442,7 +445,7 @@ export function useBillForm() {
             editingBill.occurrence !== occurrence ||
             (occurrence !== 'One Time' &&
                 JSON.stringify([...(editingBill.dueDays || [])].sort((a, b) => a - b)) !== JSON.stringify([...dueDays].sort((a, b) => a - b))) ||
-            (needsMonth(occurrence) && savedMonth !== undefined && savedMonth !== dueMonth)
+            (needsMonth(occurrence) && (savedMonth === undefined ? daysEdited.current : savedMonth !== dueMonth))
         );
         if (recurrenceChanged) {
             setRecurrenceWarning({ oldType: editingBill.occurrence || '', newType: occurrence });
