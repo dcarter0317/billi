@@ -169,13 +169,13 @@ Ordered by Tracer Bullet: first a thin delete thread through database, context a
 ## Follow-up
 
 - [x] Decide where database SQL is kept (the repo ignores `*.sql`), so `delete_bill` and later functions are version controlled. Decided in spec [0004](../0004-database-sql-version-control.md): Supabase CLI migrations.
-- [ ] The PRD marks "delete individual payment records" (ADD-15) as done, but no screen calls `deletePaymentRecord`. Decide whether to surface it, or correct the PRD.
-- [ ] Orphaned history records (kept after a bill delete) cannot be removed one at a time; decide if that is acceptable.
+- [x] The PRD marks "delete individual payment records" (ADD-15) as done, but no screen calls `deletePaymentRecord`. Surfaced on the History rows in spec [0011](../0011-delete-single-payment-records.md).
+- [x] Orphaned history records (kept after a bill delete) cannot be removed one at a time. They can now, from History (spec [0011](../0011-delete-single-payment-records.md)).
 - [ ] Consider the same unsaved changes prompt for the add bill screen.
 - [ ] `addBill` also swallows its errors (the form shows "Bill added" even when the add failed). Fix it the same way in a later change.
 - [x] Edit form now records a PAID or CLEARED record when those switches turn on, and the Bills list shows status errors. Tracked as AC-13 in spec 0003.
 - [ ] `toggleBillStatus` records the transaction before `updateBill`, so a failed update can leave an extra transaction. Existing behavior, not changed here.
-- [ ] Add a screen and button for deleting a single payment record (AC-12 only fixes the function).
+- [x] Add a screen and button for deleting a single payment record (AC-12 only fixes the function). Built in spec [0011](../0011-delete-single-payment-records.md).
 - [ ] The signed out (device only) path in `deleteBill` is unreachable today because the app requires sign in. Keep it simple, and remove it if it is confirmed dead code.
 - [ ] After this ships, `/sync` should update [context/AGENTS.md](../../../context/AGENTS.md) ("Bill deletion is silent" and the delete order note) and note `delete_bill` in the services notes.
 

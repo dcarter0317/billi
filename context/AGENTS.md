@@ -21,6 +21,7 @@ This area manages the app's global state via React Context providers and handles
 - **Error handling**: context methods throw; callers handle catch
 - **Bill amounts stored as strings**: amounts are numeric strings in Supabase (not JS numbers) to avoid floating point issues
 - **Transaction recording**: every pay/clear action writes a payment record, one per bill per local day (a second action the same day upgrades that row). `recordTransaction` returns a `RecordedTransaction` (the row id, whether it was created, and its previous values) so a later failure can put it back with `revertRecord`; it returns null when signed out, because signed out use keeps no records
+- **Deleting one record** (spec 0011): `deletePaymentRecord(billId | null, recordId)` is also called from the History trash button. A null bill id deletes an orphan (`.is('bill_id', null)`); zero rows deleted is not an error. It never edits the bill, so an Installments count is left alone. The History screen checks `isProtectedRecord` before the dialog opens and again at confirm
 - **Bill and record agree** (spec 0003): paying saves the record first, then updates the bill, and reverts the record if the bill update fails; undo updates the bill, then removes today's PAID record, and restores the bill if that fails; checking Cleared on an unpaid bill runs the Paid steps first; unchecking Cleared turns today's CLEARED record back into PAID (`demoteClearedRecord`)
 
 ## Gotchas

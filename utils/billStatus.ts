@@ -1,5 +1,6 @@
 import type { Bill } from '../context/BillContext';
 import { parseDate } from './date';
+import type { Transaction } from '../types';
 
 /** The one status a bill shows everywhere (spec 0003). Derived, never stored. */
 export type BillStatus = 'overdue' | 'dueSoon' | 'upcoming' | 'paid' | 'cleared';
@@ -60,4 +61,27 @@ export const getBillStatusColor = (status: BillStatus, theme: any): string => {
         default:
             return theme.dark ? theme.colors.success : '#1B5E20';
     }
+};
+
+/** Shown when a protected record's trash button is pressed (spec 0011). */
+export const PROTECTED_RECORD_MESSAGE =
+    "This record backs the bill's Paid status. Turn Paid off on the Bills list to remove it.";
+
+/**
+ * A payment record is protected while its bill still exists, the bill is Paid or Cleared,
+ * and the record is the bill's newest one (spec 0011). Deleting it would leave the flag on
+ * with no record behind it. Records with no bill (history kept after a delete) are never
+ * protected. A tie on the newest time protects both, so the rule errs on the safe side.
+ */
+export const isProtectedRecord = (
+    record: Pick<Transaction, 'id' | 'bill_id' | 'transaction_date'>,
+    bill: Pick<Bill, 'isPaid' | 'isCleared'> | undefined,
+    allRecords: Pick<Transaction, 'id' | 'bill_id' | 'transaction_date'>[],
+): boolean => {
+    if (!record.bill_id || !bill || !(bill.isPaid || bill.isCleared)) return false;
+    const time = new Date(record.transaction_date).getTime();
+    return !allRecords.some(other =>
+        other.id !== record.id &&
+        other.bill_id === record.bill_id &&
+        new Date(other.transaction_date).getTime() > time);
 };

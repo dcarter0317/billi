@@ -117,7 +117,7 @@ Managing bills across multiple services is fragmented and error-prone. Users for
 | ADD-12  | Paid/Cleared toggles                                                     | ✅ Done  |
 | ADD-13  | Edit mode — pre-populate all fields from existing bill                   | ✅ Done  |
 | ADD-14  | Payment history display (for installments in edit mode)                  | ✅ Done  |
-| ADD-15  | Delete individual payment records                                        | ✅ Done  |
+| ADD-15  | Delete individual payment records (History tab trash button)             | ✅ Done  |
 
 ### 3.6 History Screen
 

@@ -1,6 +1,6 @@
 import React, { useState, useMemo, useCallback } from 'react';
 import { View, ScrollView, StyleSheet } from 'react-native';
-import { Text, Card, useTheme, Avatar, IconButton, ActivityIndicator } from 'react-native-paper';
+import { Text, Card, useTheme, Avatar, IconButton, ActivityIndicator, Snackbar } from 'react-native-paper';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useFocusEffect } from "expo-router/react-navigation";
 import { useBills, Bill } from '../../context/BillContext';
@@ -13,13 +13,16 @@ import FilterBar from '../../components/FilterBar';
 import { useBillFilters } from '../../hooks/useBillFilters';
 import { Transaction } from '../../types';
 import { sharedStyles } from '../../constants/sharedStyles';
-import { useDeleteBill, targetFromBill } from '../../hooks/useDeleteBill';
-import { DeleteBillDialog } from '../../components/DeleteBillDialog';
+import { isProtectedRecord, PROTECTED_RECORD_MESSAGE } from '../../utils/billStatus';
+import {
+    DeletePaymentRecordDialog,
+    DeleteRecordTarget,
+    DELETE_RECORD_FAILED_MESSAGE,
+} from '../../components/DeletePaymentRecordDialog';
 
 export default function HistoryScreen() {
     const theme = useTheme();
-    const { bills, transactionsVersion } = useBills();
-    const deleteFlow = useDeleteBill();
+    const { bills, transactionsVersion, deletePaymentRecord } = useBills();
     const { user, isSignedIn } = useUser();
     const filters = useBillFilters('all');
     const { filterPeriod, selectedMonth, searchQuery, selectedCategory, intervals, preferences } = filters;
@@ -27,6 +30,12 @@ export default function HistoryScreen() {
 
     const [transactions, setTransactions] = useState<Transaction[]>([]);
     const [loading, setLoading] = useState(false);
+
+    // Deleting one payment record (spec 0011)
+    const [recordTarget, setRecordTarget] = useState<DeleteRecordTarget | null>(null);
+    const [recordDeleting, setRecordDeleting] = useState(false);
+    const [recordError, setRecordError] = useState<string | null>(null);
+    const [notice, setNotice] = useState<{ text: string; type: 'success' | 'error' } | null>(null);
 
     const fetchTransactions = useCallback(async () => {
         if (!isSignedIn || !user) return;
@@ -57,6 +66,52 @@ export default function HistoryScreen() {
         // eslint-disable-next-line react-hooks/exhaustive-deps
         }, [fetchTransactions, transactionsVersion])
     );
+
+    const requestRecordDelete = (record: Transaction) => {
+        const bill = bills.find(b => b.id === record.bill_id);
+        if (isProtectedRecord(record, bill, transactions)) {
+            setNotice({ text: PROTECTED_RECORD_MESSAGE, type: 'error' });
+            return;
+        }
+        setNotice(null);
+        setRecordError(null);
+        setRecordTarget({
+            recordId: record.id,
+            billId: record.bill_id,
+            title: record.title,
+            amount: `${currencySymbol}${formatAmount(record.amount)}`,
+            date: formatDate(new Date(record.transaction_date)),
+            isInstallments: bill?.occurrence === 'Installments',
+        });
+    };
+
+    const confirmRecordDelete = async () => {
+        if (!recordTarget || recordDeleting) return;
+        // Check again with the freshest state: the bill may have been paid while the dialog was open
+        const record = transactions.find(t => t.id === recordTarget.recordId);
+        if (record && isProtectedRecord(record, bills.find(b => b.id === record.bill_id), transactions)) {
+            setRecordTarget(null);
+            setNotice({ text: PROTECTED_RECORD_MESSAGE, type: 'error' });
+            return;
+        }
+        setRecordDeleting(true);
+        setRecordError(null);
+        try {
+            await deletePaymentRecord(recordTarget.billId, recordTarget.recordId);
+            setRecordTarget(null);
+            setNotice({ text: 'Payment record deleted', type: 'success' });
+        } catch {
+            setRecordError(DELETE_RECORD_FAILED_MESSAGE);
+        } finally {
+            setRecordDeleting(false);
+        }
+    };
+
+    const cancelRecordDelete = () => {
+        if (recordDeleting) return;
+        setRecordTarget(null);
+        setRecordError(null);
+    };
 
     const { settledBills, paidTotal } = useMemo(() => {
         let source: (Transaction | Bill)[] = [];
@@ -168,20 +223,14 @@ export default function HistoryScreen() {
                                         <Text variant="titleMedium" style={{ opacity: 0.7, textDecorationLine: 'line-through' }}>
                                             {currencySymbol}{formatAmount(item.amount)}
                                         </Text>
-                                        {/* Payment records link to their bill with bill_id; rows built from a paid bill are the bill itself */}
-                                        {(('transaction_date' in item) ? item.bill_id : item.id) && (
+                                        {/* Only payment records get a trash button. Rows built from a paid bill are the bill itself (spec 0011) */}
+                                        {'transaction_date' in item && (
                                             <IconButton
                                                 icon="delete-outline"
                                                 size={20}
                                                 iconColor={theme.colors.error}
-                                                accessibilityLabel={`Delete ${item.title}`}
-                                                onPress={() => {
-                                                    const linkedBillId: string = ('transaction_date' in item) ? item.bill_id : item.id;
-                                                    const bill = bills.find(b => b.id === linkedBillId);
-                                                    deleteFlow.requestDelete(bill
-                                                        ? targetFromBill(bill)
-                                                        : { billId: linkedBillId, title: item.title, amount: item.amount });
-                                                }}
+                                                accessibilityLabel={`Delete payment record ${item.title}, ${currencySymbol}${formatAmount(item.amount)}, ${formatDate(new Date(item.transaction_date))}`}
+                                                onPress={() => requestRecordDelete(item as Transaction)}
                                             />
                                         )}
                                     </View>
@@ -198,7 +247,21 @@ export default function HistoryScreen() {
                     )}
                 </ScrollView>
             </View>
-            <DeleteBillDialog flow={deleteFlow} />
+            <DeletePaymentRecordDialog
+                target={recordTarget}
+                deleting={recordDeleting}
+                error={recordError}
+                onConfirm={confirmRecordDelete}
+                onCancel={cancelRecordDelete}
+            />
+            <Snackbar
+                visible={!!notice}
+                onDismiss={() => setNotice(null)}
+                duration={notice?.type === 'success' ? 2000 : 5000}
+                style={{ backgroundColor: notice?.type === 'error' ? theme.colors.error : theme.colors.primary }}
+            >
+                <Text style={{ color: '#fff' }}>{notice?.text}</Text>
+            </Snackbar>
         </SafeAreaView>
     );
 }
