@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type { Bill } from '../context/BillContext';
 import { clampToMonth, formatDate, getBillOccurrencesInInterval, getChosenDay, getChosenDays } from './date';
 
@@ -246,5 +246,51 @@ describe('Twice a Month reads both chosen days (spec 0009)', () => {
     it('keeps the old dates for a bill saved with a day that disagrees with its days', () => {
         const b = twice({ dueDate: '03-08-2027', dueDays: [1, 20] });
         expect(range(b, [3, 1, 2027], [4, 30, 2027])).toEqual(['03-08-2027', '03-23-2027', '04-08-2027', '04-23-2027']);
+    });
+});
+
+describe('Every Other Week counts calendar days (spec 0010)', () => {
+    const original = process.env.TZ;
+    beforeAll(() => { process.env.TZ = 'America/New_York'; });
+    afterAll(() => {
+        if (original === undefined) delete process.env.TZ;
+        else process.env.TZ = original;
+    });
+
+    const biweekly = (over: Partial<Bill>) =>
+        bill({ occurrence: 'Every Other Week', dueDate: '03-01-2027', dueDays: [1], ...over });
+
+    it('is running in a zone with a clock change', () => {
+        expect(new Date(2027, 2, 14, 12).getTimezoneOffset()).not.toBe(new Date(2027, 2, 13, 12).getTimezoneOffset());
+    });
+
+    it('shows every other Monday after the spring change (AC-1)', () => {
+        expect(range(biweekly({}), [3, 1, 2027], [3, 31, 2027])).toEqual(['03-01-2027', '03-15-2027', '03-29-2027']);
+        expect(range(biweekly({}), [3, 1, 2027], [4, 30, 2027])).toEqual([
+            '03-01-2027', '03-15-2027', '03-29-2027', '04-12-2027', '04-26-2027',
+        ]);
+    });
+
+    it('shows every other Monday across the autumn change (AC-2)', () => {
+        expect(range(biweekly({ dueDate: '10-25-2027' }), [10, 25, 2027], [11, 30, 2027])).toEqual([
+            '10-25-2027', '11-08-2027', '11-22-2027',
+        ]);
+    });
+
+    it('keeps a 14 day step for a bill spanning both changes (AC-3)', () => {
+        const dates = getBillOccurrencesInInterval(biweekly({}), new Date(2027, 0, 1), new Date(2027, 11, 31));
+        expect(dates.length).toBeGreaterThan(20);
+        const first = new Date(2027, 2, 1);
+        dates.forEach((d, i) => {
+            expect(formatDate(d)).toBe(formatDate(new Date(2027, 2, 1 + 14 * i)));
+            expect(d >= first).toBe(true);
+        });
+    });
+
+    it('counts weeks in blocks of 7 days from the saved date with two weekdays (AC-4)', () => {
+        const b = biweekly({ dueDays: [1, 4] });
+        expect(range(b, [3, 1, 2027], [3, 31, 2027])).toEqual([
+            '03-01-2027', '03-04-2027', '03-15-2027', '03-18-2027', '03-29-2027',
+        ]);
     });
 });

@@ -257,7 +257,8 @@ export const getBillOccurrencesInInterval = (bill: Bill, start: Date, end: Date)
                 if (candidate >= s && candidate >= a) {
                     // Check parity for Every Other Week
                     if (occurrence === 'Every Other Week') {
-                        const diffDays = Math.floor((candidate.getTime() - a.getTime()) / (1000 * 60 * 60 * 24));
+                        // Calendar days, not milliseconds: the spring clock change makes one day 23 hours long (spec 0010)
+                        const diffDays = daysBetween(a, candidate);
                         if (Math.floor(diffDays / 7) % 2 === 0) {
                             results.push(new Date(candidate));
                         }
