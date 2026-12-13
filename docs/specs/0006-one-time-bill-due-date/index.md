@@ -1,7 +1,7 @@
 # 0006. Let a One Time bill pick its real due date
 
 **Date**: 2026-12-04
-**Status**: In Progress
+**Status**: Accepted
 
 ## Summary
 
