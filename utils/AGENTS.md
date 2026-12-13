@@ -11,7 +11,7 @@ Utility functions for date calculations, pay period logic, and currency formatti
 | `date.ts` | Pay period calculations, bill recurrence (9 types, `getChosenDay`, `getChosenDays` and `clampToMonth` for the repeat day), interval detection, date parsing/formatting, browser date input helpers (`parseDateInput` reads YYYY-MM-DD as a local date, never `new Date(string)`) |
 | `currency.ts` | Currency symbol lookup (USD/EUR), amount formatting |
 | `validation.ts` | Field and form validators for bills; each returns `{ isValid, error?, hint? }` |
-| `billStatus.ts` | The one bill status rule (`getBillStatus`: overdue, due soon, upcoming, paid, cleared), the status labels and icons, and the status colors |
+| `billStatus.ts` | The one bill status rule (`getBillStatus`: overdue, due soon, upcoming, paid, cleared), the status labels and icons, the status colors, and `isProtectedRecord` (spec 0011: the newest record of a Paid or Cleared bill cannot be deleted from History) |
 | `billForm.ts` | Bill form types and constants (`OCCURRENCES`, `OCCURRENCE_INFO`, `OCCURRENCE_GROUPS`, `WEEKDAYS`), day count rules, `describeRecurrence` summary, due date and installment end date helpers, payload builder |
 
 ## Conventions

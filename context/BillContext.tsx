@@ -86,7 +86,7 @@ interface BillContextType {
     resetAllStatuses: () => Promise<void>;
     setBills: (bills: Bill[]) => Promise<void>;
     refreshBills: () => Promise<void>;
-    deletePaymentRecord: (billId: string, recordId: string) => Promise<void>;
+    deletePaymentRecord: (billId: string | null, recordId: string) => Promise<void>;
     /** Writes a History row for a PAID or CLEARED action. Throws on failure. */
     recordTransaction: (bill: Bill, type: 'PAID' | 'CLEARED', options?: RecordTransactionOptions) => Promise<RecordedTransaction | null>;
     /** Puts a record made by recordTransaction back as it was (best effort, never throws). */
@@ -632,15 +632,13 @@ export function BillProvider({ children }: { children: ReactNode }) {
         }
     };
 
-    // Deletes a payment record from the transactions table for the given bill.
+    // Deletes a payment record from the transactions table. A null bill id is a record whose bill was
+    // deleted with history kept (spec 0011). Zero rows deleted is not an error.
     // Throws on failure; on success tells transaction screens to refetch.
-    const deletePaymentRecord = async (billId: string, recordId: string) => {
+    const deletePaymentRecord = async (billId: string | null, recordId: string) => {
         await waitForInitialization();
-        const { error } = await supabase
-            .from('transactions')
-            .delete()
-            .eq('id', recordId)
-            .eq('bill_id', billId);
+        const query = supabase.from('transactions').delete().eq('id', recordId);
+        const { error } = await (billId === null ? query.is('bill_id', null) : query.eq('bill_id', billId));
         if (error) {
             console.error('Error deleting payment record:', error);
             throw error;
