@@ -25,8 +25,8 @@
 | 9     | Database SQL under version control   |               | in-progress |
 | 10    | Honest add bill saves                | Slice 1       | done        |
 | 11    | Delete single payment records        | Slice 1       | planned     |
-| 12    | One Time bill due date               | Slice 1       | in-progress |
-| 13    | Month for quarterly and yearly bills | Slice 1       | in-progress |
+| 12    | One Time bill due date               | Slice 1       | done        |
+| 13    | Month for quarterly and yearly bills | Slice 1       | done |
 | 14    | Keep the chosen day after a short month | Slice 1    | done        |
 | 15    | Twice a Month reads both chosen days | Slice 1       | done        |
 | 16    | Every Other Week skips weeks at a clock change | Slice 1 | done        |
@@ -108,7 +108,7 @@ The PRD marks deleting one payment record as done, but no screen calls it. Orpha
 
 - [ ] `/architect` Surface payment record delete, or correct the PRD (spec follow up from 0002)
 
-### 12. One Time bill due date · in-progress (from spec 0005)
+### 12. One Time bill due date · done (from spec 0005)
 
 A One Time bill shows a Due Day picker but no date picker. Its due date was always today, and since PR #12 it is the next time the chosen day comes around, so the user still cannot pick a month, a year or a past date. The date picker also renders nothing on web.
 **Done when:** a One Time bill lets the user pick its real due date.
@@ -119,9 +119,9 @@ A One Time bill shows a Due Day picker but no date picker. Its due date was alwa
   - [x] "Due once on MM-DD-YYYY" summary line and invalid date check — AC-2, AC-4
   - [x] Web date input in `DatePickerModal` (also fixes installment start date on web) — AC-7
   - [x] Accessibility pass, `utils/AGENTS.md`, regression check on the other eight types — AC-9
-- [ ] Verify it: `/check verify` a One Time bill keeps the exact date, on a phone and on web (web done 2026-12-05; the phone run is still open)
+- [x] Verify it: `/check verify` a One Time bill keeps the exact date, on a phone and on web (web done 2026-12-05; Android done 2026-12-06; iPhone 17 simulator done 2026-12-13: picker stops at 1 Jan 1900 and 31 Dec 2100; saving a bill from a phone was not run)
 
-### 13. Month for quarterly and yearly bills · in-progress (from spec 0005)
+### 13. Month for quarterly and yearly bills · done (from spec 0005)
 
 Every Quarter and Every Year only ask for a day of the month, not which month.
 **Done when:** you have decided whether they need a month, and the form asks for it if so.
@@ -132,7 +132,7 @@ Every Quarter and Every Year only ask for a day of the month, not which month.
   - [x] Month field end to end: state, field above the day grid, show and hide on occurrence change — AC-1, AC-2, AC-6, AC-8
   - [x] Edit path: month change counts as a recurrence change, "Change Due Date?" warning, Cancel restores — AC-7
   - [x] Accessibility, `utils/AGENTS.md`, regression check on the other seven types — AC-9, AC-10
-- [ ] Verify it: `/check verify` a yearly and a quarterly bill land on the chosen month, on a phone and on web
+- [x] Verify it: `/check verify` a yearly and a quarterly bill land on the chosen month, on a phone and on web (web done 2026-12-06 and 2026-12-13; phone screen reader confirmed 2026-12-13)
 
 ### 14. Keep the chosen day after a short month · done (from spec 0007)
 

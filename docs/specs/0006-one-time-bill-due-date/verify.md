@@ -14,7 +14,7 @@ _Steps derived from spec 0006 acceptance criteria. `/check verify` runs these; `
 - [x] On web, type a full year with the keyboard (for example 01312027, then 11152026) → the field keeps the whole year, never 0002 or 0027 → AC-7 (web 2026-12-05, real keystrokes, 1st and 31st also checked)
 - [x] A year outside 1900 to 2100 is not accepted → AC-2, AC-7 (2026-12-05: the web input ignores it, and `validateDueDate` returned the error "Due date year must be between 1900 and 2100" for 1899, 2101 and year 27, and accepted 1900, 2100 and 2027)
 - [x] On an Android phone, the picker stops at 1 Jan 1900 and 31 Dec 2100 → AC-7 (2026-12-06, emulator API 36, see the Android run below)
-- [ ] On an iPhone, the picker stops at 1 Jan 1900 and 31 Dec 2100 → AC-7 (not run: no iOS simulator or device was available, and SDK 57 needs Xcode 26.4 or later. Open until someone checks it)
+- [x] On an iPhone, the picker stops at 1 Jan 1900 and 31 Dec 2100 → AC-7 (2026-12-13, iPhone 17 simulator iOS 26.2, see the iPhone run below)
 ## Commands
 - [x] `npx tsc --noEmit` → no errors (run during build, run again 2026-12-05) → AC-2
 - [x] `npx eslint` on `DatePickerModal.tsx`, `utils/date.ts`, `utils/validation.ts` → no errors (2026-12-05; the repo wide `npm run lint` has one older error in `WelcomeScreen.tsx`, not part of this spec)
@@ -31,5 +31,11 @@ _Steps derived from spec 0006 acceptance criteria. `/check verify` runs these; `
 - Picked 1 Jan 1900 and 31 Dec 2100 → the field showed 01-01-1900 and 12-31-2100, and the summary line followed → AC-4, AC-7
 - Left the form without saving, so no test bill was created; the home screen kept its 3 overdue bills ($1100.01)
 - Not covered here: the iPhone picker, and saving a bill from the phone
+## iPhone run 2026-12-13 (iPhone 17 simulator, iOS 26.2, dev build com.billi.app, `feat/0011` branch on top of `main`)
+- Add Bill, One Time → Due Date shows 12-13-2026 and "Due once on 12-13-2026."; tapping it opens the iOS wheel picker (month, day, year) → AC-1
+- Scrolled the year wheel up, then kept flicking: the field stopped at 12-31-2100 and the years after it (2101 and later) show dimmed → AC-7
+- Scrolled the year wheel down: the field stopped at 01-01-1900 and 1899 and earlier show dimmed; the summary line followed both times → AC-4, AC-7
+- Left the form without saving, so no bill was created (database check: no bill dated 1900-01-01 or 2100-12-31)
+- Not covered here: saving a bill from either phone (the Android run did not either; the save was checked on web)
 ## Acceptance-criteria coverage
-- AC-1 … step 1 · AC-2 … steps 2, 10 · AC-3 … step 3 · AC-4 … step 4 · AC-5 … step 2 · AC-6 … step 5 · AC-7 … steps 6, 7, 10, 11, 12, 13, 14 (14 open) · AC-8 … step 8 · AC-9 … step 9
+- AC-1 … step 1 · AC-2 … steps 2, 10 · AC-3 … step 3 · AC-4 … step 4 · AC-5 … step 2 · AC-6 … step 5 · AC-7 … steps 6, 7, 10, 11, 12, 13, 14 · AC-8 … step 8 · AC-9 … step 9

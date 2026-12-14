@@ -1,7 +1,7 @@
 # 0007. Ask for the month on Every Quarter and Every Year bills
 
 **Date**: 2026-12-06
-**Status**: In Progress
+**Status**: Accepted
 
 ## Summary
 
