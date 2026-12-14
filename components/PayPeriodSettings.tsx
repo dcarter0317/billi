@@ -210,8 +210,10 @@ export default function PayPeriodSettings() {
                             maxLength={2}
                         />
                     </View>
-                    <HelperText type="error" visible={orderError} accessibilityLiveRegion="polite">
-                        {SEMI_MONTHLY_ERROR}
+                    {/* The live region stays mounted, but the text only exists while the pair is wrong.
+                        HelperText with visible={false} only fades the text, so a screen reader could still read it. */}
+                    <HelperText type="error" visible={orderError} accessibilityLiveRegion="polite" style={styles.errorSlot}>
+                        {orderError ? SEMI_MONTHLY_ERROR : ''}
                     </HelperText>
                 </View>
             )}
@@ -252,5 +254,8 @@ const styles = StyleSheet.create({
     dayInput: {
         flex: 1,
         backgroundColor: 'transparent',
+    },
+    errorSlot: {
+        minHeight: 28,
     }
 });
