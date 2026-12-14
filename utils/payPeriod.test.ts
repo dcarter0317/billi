@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { getPayPeriodInterval } from './date';
+import { getPayPeriodInterval, isPayPeriodValue } from './date';
 
 // Spec 0005 AC-8, AC-9: the current pay period contains today, periods never overlap or leave a gap.
 const d = (y: number, m: number, day: number) => new Date(y, m - 1, day);
@@ -84,5 +84,14 @@ describe('semi-monthly (AC-9)', () => {
     });
     it('an invalid pair (d1 not before d2) falls back to the start date', () => {
         expect(interval(d(2026, 1, 1), 'semi-monthly', 0, [20, 10], d(2026, 12, 20))).toBe('2026-1-1..2026-1-1');
+    });
+});
+
+describe('isPayPeriodValue', () => {
+    it('accepts the four stored values', () => {
+        for (const v of ['weekly', 'bi-weekly', 'monthly', 'semi-monthly']) expect(isPayPeriodValue(v)).toBe(true);
+    });
+    it('rejects anything else, including other casing, empty and non-strings', () => {
+        for (const v of ['Weekly', 'biweekly', '', null, undefined, 7]) expect(isPayPeriodValue(v)).toBe(false);
     });
 });

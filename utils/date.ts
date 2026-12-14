@@ -288,6 +288,10 @@ export const PAY_PERIOD_OPTIONS: { value: PayPeriodValue; label: string; descrip
     { value: 'monthly', label: 'Monthly', description: 'Paid once a month' },
 ];
 
+// True for one of the four stored pay period values, so a value read from the database can be trusted
+export const isPayPeriodValue = (value: unknown): value is PayPeriodValue =>
+    PAY_PERIOD_OPTIONS.some(o => o.value === value);
+
 const DAY_MS = 24 * 60 * 60 * 1000;
 
 const midnight = (d: Date): Date => new Date(d.getFullYear(), d.getMonth(), d.getDate());

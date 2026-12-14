@@ -111,7 +111,7 @@ Build approach: **Tracer Bullet** (project default in `AGENTS.md`). Each slice r
 
 ## Follow-up
 
-- [ ] One Time bills show a Due Day picker but no date picker, and `calculateNextDueDate` returns today for them, so a One Time bill's due date comes out as today. Decide how a One Time bill should pick its date (its own spec or a small fix), and verify this reading in the app first.
+- [x] One Time bills show a Due Day picker but no date picker, and `calculateNextDueDate` returns today for them, so a One Time bill's due date comes out as today. Decided and built in [spec 0006](../0006-one-time-bill-due-date/index.md).
 - [x] Every Quarter and Every Year only ask for a day of the month. Decide whether they should also ask for a month (separate decision, not in this spec). Decided and built in [spec 0007](../0007-month-for-quarterly-yearly-bills/index.md).
-- [ ] `PayPeriodSettings` and `date.ts` both define the pay period values (the duplication noted in `utils/AGENTS.md`). `PAY_PERIOD_OPTIONS` reduces it; finishing the job could be its own cleanup.
-- [ ] Scope row 4 should list the build tasks above under "Pay period recurrence clarity" once this spec is confirmed.
+- [x] `PayPeriodSettings` and `date.ts` both define the pay period values (the duplication noted in `utils/AGENTS.md`). Finished: `PayPeriodValue`, `PAY_PERIOD_OPTIONS` and `isPayPeriodValue` in `date.ts` are the only definitions, and `UserPreferencesContext` imports them instead of repeating the union and casting with `as any`.
+- [x] Scope row 4 should list the build tasks above under "Pay period recurrence clarity" once this spec is confirmed. Already listed in `docs/scope/scope.md`.

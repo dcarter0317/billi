@@ -4,6 +4,7 @@ import { readStored, writeStored } from '../services/localStorage';
 import * as LocalAuthentication from 'expo-local-authentication';
 import { supabase, waitForInitialization } from '../services/supabase';
 import { useUser } from './UserContext';
+import { isPayPeriodValue, type PayPeriodValue } from '../utils/date';
 
 interface UserPreferences {
     themeMode: 'system' | 'light' | 'dark';
@@ -11,7 +12,7 @@ interface UserPreferences {
     biometricsEnabled: boolean;
     currency: string;
     payPeriodStart: number; // Stored as timestamp
-    payPeriodOccurrence: 'weekly' | 'bi-weekly' | 'monthly' | 'semi-monthly';
+    payPeriodOccurrence: PayPeriodValue;
     payPeriodSemiMonthlyDays: [number, number]; // e.g. [15, 30]
     upcomingReminderDays: number;
 }
@@ -24,7 +25,7 @@ interface UserPreferencesContextType {
     toggleBiometrics: () => Promise<boolean>;
     setCurrency: (currency: string) => void;
     setPayPeriodStart: (date: Date) => void;
-    setPayPeriodOccurrence: (occurrence: 'weekly' | 'bi-weekly' | 'monthly' | 'semi-monthly') => void;
+    setPayPeriodOccurrence: (occurrence: PayPeriodValue) => void;
     setPayPeriodSemiMonthlyDays: (days: [number, number]) => void;
     setUpcomingReminderDays: (days: number) => void;
     authenticate: () => Promise<boolean>;
@@ -91,7 +92,7 @@ export function UserPreferencesProvider({ children }: { children: ReactNode }) {
                             biometricsEnabled: data.biometrics_enabled ?? false,
                             currency: data.currency || 'USD',
                             payPeriodStart: data.pay_period_start ? new Date(data.pay_period_start).getTime() : new Date(2026, 0, 26).getTime(),
-                            payPeriodOccurrence: data.pay_period_occurrence as any || 'bi-weekly',
+                            payPeriodOccurrence: isPayPeriodValue(data.pay_period_occurrence) ? data.pay_period_occurrence : 'bi-weekly',
                             payPeriodSemiMonthlyDays: data.pay_period_semi_monthly_days || [15, 30],
                             upcomingReminderDays: data.upcoming_warning_window ?? 2,
                         };
@@ -285,7 +286,7 @@ export function UserPreferencesProvider({ children }: { children: ReactNode }) {
         });
     };
 
-    const setPayPeriodOccurrence = (occurrence: 'weekly' | 'bi-weekly' | 'monthly' | 'semi-monthly') => {
+    const setPayPeriodOccurrence = (occurrence: PayPeriodValue) => {
         setPreferences(prev => {
             const next = { ...prev, payPeriodOccurrence: occurrence };
             savePrefsHelper(next);
