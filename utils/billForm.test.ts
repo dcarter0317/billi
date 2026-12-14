@@ -3,6 +3,7 @@ import {
     MONTH_NAMES,
     needsMonth,
     calculateNextDueDate,
+    calculateInstallmentCount,
     describeRecurrence,
     buildBillPayload,
     type BillFormValues,
@@ -235,5 +236,31 @@ describe('buildBillPayload for a month bill', () => {
         expect(fmt(again)).toBe(fmt(saved));
         const quarterly = calculateNextDueDate([15], 'Every Quarter', day(2027, 5, 15).getMonth(), day(2027, 3, 20));
         expect(fmt(quarterly)).toBe('05-15-2027');
+    });
+});
+
+describe('calculateInstallmentCount', () => {
+    it('does not round an exact split up (6.78 / 1.13 is 6, not 7)', () => {
+        expect(calculateInstallmentCount('6.78', '1.13')).toBe(6);
+    });
+    it('rounds a part payment up', () => {
+        expect(calculateInstallmentCount('100', '30')).toBe(4);
+        expect(calculateInstallmentCount('10.01', '5')).toBe(3);
+    });
+    it('splits exact amounts evenly', () => {
+        expect(calculateInstallmentCount('1200', '100')).toBe(12);
+        expect(calculateInstallmentCount('0.3', '0.1')).toBe(3);
+        expect(calculateInstallmentCount('4.35', '0.87')).toBe(5);
+    });
+    it('one payment covers a total that is smaller than or equal to it', () => {
+        expect(calculateInstallmentCount('50', '50')).toBe(1);
+        expect(calculateInstallmentCount('20', '50')).toBe(1);
+    });
+    it('returns null when an amount is empty, zero, negative or not a number', () => {
+        expect(calculateInstallmentCount('', '5')).toBeNull();
+        expect(calculateInstallmentCount('50', '')).toBeNull();
+        expect(calculateInstallmentCount('0', '5')).toBeNull();
+        expect(calculateInstallmentCount('50', '-5')).toBeNull();
+        expect(calculateInstallmentCount('abc', '5')).toBeNull();
     });
 });

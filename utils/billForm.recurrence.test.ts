@@ -251,6 +251,17 @@ describe('calculateRemainingBalance', () => {
     it('can go below zero when overpaid, rather than hiding it', () => {
         expect(calculateRemainingBalance('100', '60', '2')).toBe(-20);
     });
+
+    it('has no floating point tail on cent amounts', () => {
+        expect(calculateRemainingBalance('6.78', '1.13', '3')).toBe(3.39);
+        expect(calculateRemainingBalance('0.3', '0.1', '2')).toBe(0.1);
+        expect(calculateRemainingBalance('19.99', '3.33', '6')).toBe(0.01);
+        expect(calculateRemainingBalance('100.1', '33.37', '3')).toBe(-0.01);
+    });
+
+    it('is exactly zero when the installments add up to the total', () => {
+        expect(calculateRemainingBalance('6.78', '1.13', '6')).toBe(0);
+    });
 });
 
 describe('buildBillPayload', () => {
