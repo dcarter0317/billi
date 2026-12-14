@@ -66,5 +66,12 @@ _Steps derived from spec 0005 acceptance criteria. `/check verify` runs these; `
 - Text size (approximation only): page zoom at 200% on the occurrence picker and on Pay Period Settings, no text clipped or overflowing, hints wrap onto more lines. This is not the system text size
 - Not covered: a real screen reader (VoiceOver or TalkBack), the real system text size on a phone, a weekly start exactly 6 months back and semi-monthly 15 and 30 across a whole month on screen (both are unit tested), the next due date compared with the Next Due Date field on Every Month
 
+## Acceptance 2026-12-14
+Spec 0005 was marked Accepted on the strength of the automated tests and the two web runs above. These steps were not run and stay open:
+- A real screen reader (VoiceOver or TalkBack) and the real system text size on a phone → AC-12 (the web checks read the accessibility tree and used 200% page zoom instead)
+- Semi-monthly 15 and 30 across a whole month on screen → AC-9 (covered by `utils/payPeriod.test.ts`)
+- The three value sourcing checks for `OCCURRENCE_INFO` (picker hint, day picker count) and the Next Due Date comparison → AC-1, AC-2, AC-4 (the hints and counts were seen working on the form)
+- Stored pay period values staying lowercase after choosing each option → AC-5, AC-13 (a value read back is normalized by `toPayPeriodValue`)
+
 ## Acceptance-criteria coverage
 - AC-1 … picker steps · AC-2 … day picker and save steps · AC-3 … legacy bill step · AC-4 … summary steps · AC-5 … options step · AC-6 … label step · AC-7 … current line steps · AC-8 … weekly steps · AC-9 … semi-monthly steps · AC-10 … invalid pair steps · AC-11 … Bills and Home steps · AC-12 … screen reader and text size steps · AC-13 … regression and commands
