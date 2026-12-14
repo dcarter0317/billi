@@ -182,6 +182,18 @@ export function calculateNextDueDate(days: number[], occurrence: string, month?:
     return next;
 }
 
+/**
+ * How many installments of `installmentAmount` it takes to cover `totalAmount`, rounded up, or null when
+ * either amount is not a positive number. Amounts are compared in whole cents, because plain division
+ * turns 6.78 / 1.13 into 6.000000000000001 and rounds that up to 7.
+ */
+export function calculateInstallmentCount(totalAmount: string, installmentAmount: string): number | null {
+    const totalCents = Math.round(parseFloat(totalAmount) * 100);
+    const installmentCents = Math.round(parseFloat(installmentAmount) * 100);
+    if (!(totalCents > 0 && installmentCents > 0)) return null;
+    return Math.ceil(totalCents / installmentCents);
+}
+
 /** Last installment date, formatted, or an empty string when the count is not valid. */
 export function calculateInstallmentEndDate(
     start: Date,
@@ -196,8 +208,12 @@ export function calculateInstallmentEndDate(
     return formatDate(end);
 }
 
+// Whole cents of an amount typed as text, 0 when it is blank or not a number
+const toCents = (amount: string): number => Math.round((parseFloat(amount) || 0) * 100);
+
+// Worked out in whole cents so the result has no floating point tail (6.78 - 1.13 * 3 is exactly 3.39)
 export function calculateRemainingBalance(totalAmount: string, installmentAmount: string, paidInstallments: string): number {
-    return (parseFloat(totalAmount) || 0) - (parseFloat(installmentAmount) || 0) * (parseInt(paidInstallments) || 0);
+    return (toCents(totalAmount) - toCents(installmentAmount) * (parseInt(paidInstallments) || 0)) / 100;
 }
 
 export interface BillFormValues {

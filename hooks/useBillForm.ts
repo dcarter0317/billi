@@ -18,6 +18,7 @@ import {
     BillFormValues,
     buildBillPayload,
     calculateNextDueDate,
+    calculateInstallmentCount,
     calculateInstallmentEndDate,
     needsMonth,
 } from '../utils/billForm';
@@ -159,9 +160,8 @@ export function useBillForm() {
     // Total installments from the total amount and the installment amount
     useEffect(() => {
         if (occurrence !== 'Installments') return;
-        const total = parseFloat(installmentTotalAmount);
-        const installment = parseFloat(amount);
-        if (total > 0 && installment > 0) setTotalInstallments(Math.ceil(total / installment).toString());
+        const count = calculateInstallmentCount(installmentTotalAmount, amount);
+        if (count !== null) setTotalInstallments(count.toString());
     }, [installmentTotalAmount, amount, occurrence]);
 
     // Effective due date from the chosen days
