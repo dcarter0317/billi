@@ -17,7 +17,7 @@
 | 1     | Enhanced bill creation & validation  | Slice 1       | done        |
 | 2     | Edit and delete bills                | Slice 1       | done        |
 | 3     | Bill status management               | Slice 1       | in-progress |
-| 4     | Pay period recurrence clarity        | Slice 1       | in-progress |
+| 4     | Pay period recurrence clarity        | Slice 1       | done        |
 | 5     | Bill reminders & notifications       | Slice 2       | in-progress |
 | 6     | Data export & backup                 | Slice 3       | planned     |
 | 7     | Performance & offline support        | Cross-cutting | planned     |
@@ -72,7 +72,7 @@ Already built and stable. Auth via Clerk, database via Supabase, Expo + React Na
   - [x] Occurrence info and day rules: exact day counts, legacy bills left alone — AC-2, AC-3
   - [x] Grouped occurrence picker with hints and the live summary line — AC-1, AC-4
   - [x] Accessibility pass, regression check on all 9 types, update `utils/AGENTS.md` — AC-12, AC-13
-- [ ] Verify it: `/check verify` users can configure pay period and recurrence without confusion
+- [x] Verify it: `/check verify` users can configure pay period and recurrence without confusion (web runs 2026-12-14, accepted without a real screen reader or phone text size run, see `verify.md`)
 
 ### 9. Database SQL under version control · in-progress
 
