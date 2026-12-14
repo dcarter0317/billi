@@ -288,9 +288,17 @@ export const PAY_PERIOD_OPTIONS: { value: PayPeriodValue; label: string; descrip
     { value: 'monthly', label: 'Monthly', description: 'Paid once a month' },
 ];
 
-// True for one of the four stored pay period values, so a value read from the database can be trusted
+// True for one of the four stored pay period values (exact match, lowercase)
 export const isPayPeriodValue = (value: unknown): value is PayPeriodValue =>
     PAY_PERIOD_OPTIONS.some(o => o.value === value);
+
+// Reads a pay period value saved by an older client or by hand: ignores case and surrounding spaces
+// ('Weekly' is 'weekly'). Null when it is still not one of the four, so the caller picks the fallback.
+export const toPayPeriodValue = (raw: unknown): PayPeriodValue | null => {
+    if (typeof raw !== 'string') return null;
+    const value = raw.trim().toLowerCase();
+    return isPayPeriodValue(value) ? value : null;
+};
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 
@@ -312,14 +320,14 @@ const clampedDay = (year: number, month: number, day: number): Date => {
 // counted forward or backward from the saved start, so they never overlap and never leave a gap.
 export function getPayPeriodInterval(
     payPeriodStart: string | number | Date,
-    payPeriodOccurrence: string,
+    payPeriodOccurrence: PayPeriodValue,
     offset: number = 0,
     semiMonthlyDays?: number[],
     today: Date = new Date()
 ): { start: Date; end: Date } {
     const anchor = midnight(parseDate(payPeriodStart));
     const now = midnight(today);
-    const occurrence = payPeriodOccurrence.toLowerCase();
+    const occurrence = payPeriodOccurrence;
     let start: Date, end: Date;
 
     if (occurrence === 'weekly' || occurrence === 'bi-weekly') {

@@ -4,7 +4,7 @@ import { readStored, writeStored } from '../services/localStorage';
 import * as LocalAuthentication from 'expo-local-authentication';
 import { supabase, waitForInitialization } from '../services/supabase';
 import { useUser } from './UserContext';
-import { isPayPeriodValue, type PayPeriodValue } from '../utils/date';
+import { toPayPeriodValue, type PayPeriodValue } from '../utils/date';
 
 interface UserPreferences {
     themeMode: 'system' | 'light' | 'dark';
@@ -92,7 +92,7 @@ export function UserPreferencesProvider({ children }: { children: ReactNode }) {
                             biometricsEnabled: data.biometrics_enabled ?? false,
                             currency: data.currency || 'USD',
                             payPeriodStart: data.pay_period_start ? new Date(data.pay_period_start).getTime() : new Date(2026, 0, 26).getTime(),
-                            payPeriodOccurrence: isPayPeriodValue(data.pay_period_occurrence) ? data.pay_period_occurrence : 'bi-weekly',
+                            payPeriodOccurrence: toPayPeriodValue(data.pay_period_occurrence) ?? 'bi-weekly',
                             payPeriodSemiMonthlyDays: data.pay_period_semi_monthly_days || [15, 30],
                             upcomingReminderDays: data.upcoming_warning_window ?? 2,
                         };
@@ -110,7 +110,12 @@ export function UserPreferencesProvider({ children }: { children: ReactNode }) {
                 let localOrComputedPrefs = preferences;
                 if (saved) {
                     const parsed = JSON.parse(saved);
-                    localOrComputedPrefs = { ...preferences, ...parsed };
+                    // An old or edited blob can hold a pay period value that is not one of the four: fix its case or drop it
+                    localOrComputedPrefs = {
+                        ...preferences,
+                        ...parsed,
+                        payPeriodOccurrence: toPayPeriodValue(parsed.payPeriodOccurrence) ?? preferences.payPeriodOccurrence,
+                    };
                     setPreferences(localOrComputedPrefs);
                     if (!parsed.biometricsEnabled) {
                         setIsAuthenticated(true);

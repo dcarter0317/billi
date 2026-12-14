@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { getPayPeriodInterval, isPayPeriodValue } from './date';
+import { getPayPeriodInterval, isPayPeriodValue, toPayPeriodValue, type PayPeriodValue } from './date';
 
 // Spec 0005 AC-8, AC-9: the current pay period contains today, periods never overlap or leave a gap.
 const d = (y: number, m: number, day: number) => new Date(y, m - 1, day);
@@ -11,7 +11,7 @@ const interval = (...args: Parameters<typeof getPayPeriodInterval>) => {
 };
 
 // Walk every day in a range and check offsets -1, 0, 1 are contiguous and offset 0 holds the day
-const expectContiguous = (anchor: Date, occurrence: string, days: number[] | undefined, from: Date, to: Date) => {
+const expectContiguous = (anchor: Date, occurrence: PayPeriodValue, days: number[] | undefined, from: Date, to: Date) => {
     for (let t = new Date(from); t <= to; t = d(t.getFullYear(), t.getMonth() + 1, t.getDate() + 1)) {
         const last = getPayPeriodInterval(anchor, occurrence, -1, days, t);
         const cur = getPayPeriodInterval(anchor, occurrence, 0, days, t);
@@ -93,5 +93,20 @@ describe('isPayPeriodValue', () => {
     });
     it('rejects anything else, including other casing, empty and non-strings', () => {
         for (const v of ['Weekly', 'biweekly', '', null, undefined, 7]) expect(isPayPeriodValue(v)).toBe(false);
+    });
+});
+
+describe('toPayPeriodValue', () => {
+    it('keeps the four stored values', () => {
+        for (const v of ['weekly', 'bi-weekly', 'monthly', 'semi-monthly']) expect(toPayPeriodValue(v)).toBe(v);
+    });
+    it('fixes the case and surrounding spaces of a value saved by an older client', () => {
+        expect(toPayPeriodValue('Weekly')).toBe('weekly');
+        expect(toPayPeriodValue('MONTHLY')).toBe('monthly');
+        expect(toPayPeriodValue(' Bi-Weekly ')).toBe('bi-weekly');
+        expect(toPayPeriodValue('Semi-Monthly')).toBe('semi-monthly');
+    });
+    it('is null for anything that is still not one of the four', () => {
+        for (const v of ['biweekly', 'semi monthly', '', '   ', null, undefined, 7, {}]) expect(toPayPeriodValue(v)).toBeNull();
     });
 });
