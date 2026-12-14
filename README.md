@@ -157,7 +157,7 @@ billi/
 | `biometricsEnabled`        | `boolean`                                            | Biometric lock toggle       |
 | `currency`                 | `string`                                             | `'USD'` or `'EUR'`         |
 | `payPeriodStart`           | `number` (timestamp)                                 | Pay period start date       |
-| `payPeriodOccurrence`      | `'weekly' \| 'bi-weekly' \| 'monthly' \| 'semi-monthly'` | Pay cycle type         |
+| `payPeriodOccurrence`      | `PayPeriodValue` (`utils/date.ts`: weekly, bi-weekly, monthly, semi-monthly) | Pay cycle type |
 | `payPeriodSemiMonthlyDays` | `[number, number]`                                   | Two days of month           |
 | `upcomingReminderDays`     | `number`                                             | Alert threshold in days     |
 
