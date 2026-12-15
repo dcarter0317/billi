@@ -59,21 +59,21 @@ export default function BillsScreen() {
     const handleReset = () => {
         // Reset rewrites every bill, so it must not run while a pay, clear or undo is still in flight
         if (statusBusyRef.current) return;
-        Alert.alert(
-            "Reset All Statuses",
-            "This will mark all bills as 'PAY' and uncheck all 'Payment Cleared' boxes. Are you sure?",
-            [
-                { text: "Cancel", style: "cancel" },
-                {
-                    text: "Reset",
-                    style: "destructive",
-                    onPress: () => {
-                        resetAllStatuses();
-                        setSelectedMonth(-1);
-                    }
-                }
-            ]
-        );
+        const title = "Reset All Statuses";
+        const message = "This will mark all bills as 'PAY' and uncheck all 'Payment Cleared' boxes. Are you sure?";
+        const doReset = () => {
+            resetAllStatuses();
+            setSelectedMonth(-1);
+        };
+        // Alert.alert does nothing on web, so the browser's own confirm stands in for it there
+        if (Platform.OS === 'web') {
+            if (window.confirm(`${title}\n\n${message}`)) doReset();
+            return;
+        }
+        Alert.alert(title, message, [
+            { text: "Cancel", style: "cancel" },
+            { text: "Reset", style: "destructive", onPress: doReset }
+        ]);
     };
 
     const filteredBills = useMemo(() => {
