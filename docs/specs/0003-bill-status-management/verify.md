@@ -53,7 +53,7 @@ Use bills named "ZZ-TEST …" in your real account and delete them afterwards. A
 - [x] "Today" follows the device local date → Value sourcing: today (2026-12-12, unit test)
 - [x] Overdue count and total come from all unpaid bills before today, formatted with the currency symbol; switch currency in Settings and the row follows → Value sourcing: overdue count, total amount (web: count and total checked; currency switch not checked)
 - [x] Paid saves a PAID record with the bill's title, amount and category → Value sourcing: record to save (web: title and amount seen in History)
-- [ ] The record's date is the current time, and an evening record belongs to the local day → Value sourcing: record date
+- [x] The record's date is the current time, and an evening record belongs to the local day → Value sourcing: record date (web 2026-12-14 at 8:24 pm EST, which was already 12-15 in UTC: paying a ZZ-TEST bill from the Bills list gave a History record "Settled on 12-14-2026", the local day. The test bill was deleted with its history afterwards)
 - [x] Undo removes the PAID record dated on or after the local start of today → Value sourcing: record to remove (web)
 - [ ] Installment count steps back by one with a floor of 0 → Value sourcing: installment count
 - [x] The Overdue row sets `status=overdue`, read by the Bills filter → Value sourcing: overdue row tap (web)
