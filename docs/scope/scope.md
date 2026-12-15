@@ -107,10 +107,10 @@ The PRD marks deleting one payment record as done, but no screen calls it. Orpha
 **Done when:** you have decided whether to surface it, and a user can delete one payment record if you did.
 
 - [x] Design: `/architect` Surface payment record delete, or correct the PRD [0011](../specs/0011-delete-single-payment-record/index.md) (decided 2026-12-14: surface it in History with a two choice menu)
-- [ ] Build it: `/develop` Delete a single payment record from History
+- [x] Build it: `/develop` Delete a single payment record from History
   - [x] Function by record id and the confirmation dialog with its hook — AC-3, AC-5, AC-6, AC-7, AC-10 (code in `context/BillContext.tsx`, `hooks/useDeletePaymentRecord.ts`, `components/DeletePaymentRecordDialog.tsx`)
   - [x] History wiring: row menu, trash icon for records with no bill, refresh, messages — AC-1, AC-2, AC-4, AC-8 (code in `app/(tabs)/history.tsx`)
-  - [ ] Accessibility pass, regression check, docs (`context/AGENTS.md`, spec 0002 follow ups, PRD ADD-15) — AC-9, AC-10, AC-11 (docs done; labels are in the code, but the on device screen reader and regression pass is still to run)
+  - [x] Accessibility pass, regression check, docs (`context/AGENTS.md`, spec 0002 follow ups, PRD ADD-15) — AC-9, AC-10, AC-11 (web regression, largest text size and docs done; the spoken screen reader steps, theme check and Android back are still open in `docs/specs/0011-delete-single-payment-record/verify.md` for `/check verify`)
 - [ ] Verify it: `/check verify` one record can be deleted from History, including a record kept after a bill delete
 
 ### 12. One Time bill due date · done (from spec 0005)
