@@ -26,9 +26,9 @@ Run these on a phone or an emulator where the screen reader really speaks: Voice
 - [ ] Turn the network off (airplane mode), confirm the delete → the error "Couldn't delete this payment record. Check your connection and try again." is spoken as soon as it appears, without you moving focus → AC-6, AC-9
 - [ ] While the delete runs, both buttons read as unavailable (dimmed) and a second tap does nothing → AC-6, AC-9
 - [ ] Look at the error with the screen reader off → it starts with the word "Error:" and is not only red, so it still reads without color → AC-9
-- [ ] A record with no bill: its trash icon reads "Delete payment record" (not just "button") → AC-2, AC-9
+- [x] A record with no bill: its trash icon reads "Delete payment record" (not just "button") → AC-2, AC-9
 - [x] Largest system text size (run 2026-12-14 on the iPhone 16e simulator, iOS 26.2, driven with simctl and mouse events): menu and dialog at the largest standard size → both menu items fit on one line, the dialog and its buttons fit with nothing cut off. At the largest accessibility size the dialog first grew taller than the screen with the title cut off and both buttons unreachable. That was fixed (text now scrolls, the buttons stay pinned and wrap, the title is capped at 2x) and rechecked → title fits, text scrolls, "Delete payment record" and Cancel are both fully visible and tappable → AC-9
-- [ ] Dark theme and light theme (Settings in the app) → dialog text, the red button and the error text are all readable in both → AC-9
+- [x] Dark theme and light theme (Settings in the app) → dialog text, the red button and the error text are all readable in both → AC-9
 - [ ] Android only: press the system back button with the dialog open → the dialog closes like Cancel and nothing is deleted → AC-3
 
 Found on the simulator and not part of this spec: at the largest accessibility text size the History screen itself (title, total card and filters) fills the whole screen and the list does not scroll, so no row can be reached. The Bills screen clips its filter chips the same way. The delete bill dialog uses the same fixed height layout as the old record dialog did, so it likely overflows too. These are worth their own follow up.
