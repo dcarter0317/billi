@@ -1,11 +1,12 @@
-import React, { useEffect, useRef } from 'react';
-import { View, Modal, Platform, AccessibilityInfo, findNodeHandle } from 'react-native';
+import React, { useRef } from 'react';
+import { View, Modal } from 'react-native';
 import { Text, Button, Snackbar, useTheme } from 'react-native-paper';
 import { usePreferences } from '../context/UserPreferencesContext';
 import { getCurrencySymbol, formatAmount } from '../utils/currency';
 import { formStyles } from './bill-form/formStyles';
 import { DeleteBillFlow, DeleteTarget, RecordCount } from '../hooks/useDeleteBill';
 import { DefaultFocusButton } from './DefaultFocusButton';
+import { useDefaultFocus } from '../hooks/useDefaultFocus';
 
 const UNKNOWN_COUNT_COPY = 'This will also affect any payment records for this bill.';
 
@@ -33,20 +34,7 @@ function DeleteConfirmation({ flow }: { flow: DeleteBillFlow }) {
     const { target, recordCount, deleting } = flow;
 
     // Cancel is the default focus, so a screen reader or keyboard lands on the safe action
-    useEffect(() => {
-        if (!target) return;
-        const timer = setTimeout(() => {
-            const node = cancelRef.current;
-            if (!node) return;
-            if (Platform.OS === 'web') {
-                (node as unknown as { focus?: () => void }).focus?.();
-            } else {
-                const handle = findNodeHandle(node);
-                if (handle) AccessibilityInfo.setAccessibilityFocus(handle);
-            }
-        }, 250);
-        return () => clearTimeout(timer);
-    }, [target]);
+    useDefaultFocus(cancelRef, !!target);
 
     if (!target) return null;
 

@@ -1,11 +1,12 @@
 import React, { useEffect, useRef } from 'react';
-import { View, Modal, Platform, AccessibilityInfo, findNodeHandle, ScrollView, useWindowDimensions } from 'react-native';
+import { View, Modal, AccessibilityInfo, ScrollView, useWindowDimensions } from 'react-native';
 import { Text, Snackbar, useTheme } from 'react-native-paper';
 import { usePreferences } from '../context/UserPreferencesContext';
 import { getCurrencySymbol, formatAmount } from '../utils/currency';
 import { formStyles } from './bill-form/formStyles';
 import { DeleteRecordFlow } from '../hooks/useDeletePaymentRecord';
 import { DefaultFocusButton } from './DefaultFocusButton';
+import { useDefaultFocus } from '../hooks/useDefaultFocus';
 
 /** Confirmation for deleting one payment record. The bill is never changed by it. */
 function RecordConfirmation({ flow }: { flow: DeleteRecordFlow }) {
@@ -16,20 +17,7 @@ function RecordConfirmation({ flow }: { flow: DeleteRecordFlow }) {
     const { target, deleting, error } = flow;
 
     // Cancel is the default focus, so a screen reader or keyboard lands on the safe action
-    useEffect(() => {
-        if (!target) return;
-        const timer = setTimeout(() => {
-            const node = cancelRef.current;
-            if (!node) return;
-            if (Platform.OS === 'web') {
-                (node as unknown as { focus?: () => void }).focus?.();
-            } else {
-                const handle = findNodeHandle(node);
-                if (handle) AccessibilityInfo.setAccessibilityFocus(handle);
-            }
-        }, 250);
-        return () => clearTimeout(timer);
-    }, [target]);
+    useDefaultFocus(cancelRef, !!target);
 
     // Say the error out loud when it appears (it is also in an alert region on screen)
     useEffect(() => {
