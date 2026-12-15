@@ -22,7 +22,7 @@
 | 6     | Data export & backup                 | Slice 3       | planned     |
 | 7     | Performance & offline support        | Cross-cutting | planned     |
 | 8     | Accessibility (WCAG) improvements    | Cross-cutting | planned     |
-| 9     | Database SQL under version control   |               | in-progress |
+| 9     | Database SQL under version control   |               | done        |
 | 10    | Honest add bill saves                | Slice 1       | done        |
 | 11    | Delete single payment records        | Slice 1       | in-progress |
 | 12    | One Time bill due date               | Slice 1       | done        |
@@ -74,7 +74,7 @@ Already built and stable. Auth via Clerk, database via Supabase, Expo + React Na
   - [x] Accessibility pass, regression check on all 9 types, update `utils/AGENTS.md` — AC-12, AC-13
 - [x] Verify it: `/check verify` users can configure pay period and recurrence without confusion (web runs 2026-12-14, accepted without a real screen reader or phone text size run, see `verify.md`)
 
-### 9. Database SQL under version control · in-progress
+### 9. Database SQL under version control · done
 
 Spec 0002 adds a `delete_bill` database function, but the repo ignores `*.sql`, so database changes live only in the Supabase editor.
 **Done when:** every database function and table change is kept in the repo and can be replayed on a fresh project.
@@ -85,7 +85,7 @@ Spec 0002 adds a `delete_bill` database function, but the repo ignores `*.sql`, 
   - [x] Baseline from production (backups, history repair, `db pull`, local replay, inventory match, drift allowlist) — AC-1, AC-2, AC-3
   - [x] Seed data and RLS isolation check — AC-6
   - [x] Scripts and guards (`db-drift.mjs`, seven `db:*` scripts, history guard proof) and `supabase/README.md` — AC-5, AC-7, AC-8
-- [ ] Verify it: `/check verify` database rebuilds from the repo and drift is caught
+- [x] Verify it: `/check verify` database rebuilds from the repo and drift is caught (2026-12-14: local replay clean, seed RLS counts, drift and history guard against production, see the report in chat)
 
 **Deferred** (from spec 0004, blocks nothing):
 

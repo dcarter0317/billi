@@ -1,7 +1,7 @@
 # 0004. Keep database SQL in the repo as Supabase CLI migrations
 
 **Date**: 2026-11-23
-**Status**: In Progress
+**Status**: Accepted
 
 ## Summary
 
