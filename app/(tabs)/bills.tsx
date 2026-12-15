@@ -11,7 +11,7 @@ import DraggableFlatList, {
 // Remove unused GHTouchableOpacity
 
 import { useBills, Bill, PAID_LOCKED_MESSAGE } from '../../context/BillContext';
-import { MONTHS, parseDate, formatDate, getBillOccurrencesInInterval } from '../../utils/date';
+import { MONTHS, parseDate, formatDate, getBillOccurrencesInInterval, isRepeating } from '../../utils/date';
 import { getBillStatus, getBillStatusColor, isSettled } from '../../utils/billStatus';
 import BillStatusPill from '../../components/BillStatusPill';
 import { getCurrencySymbol, formatAmount } from '../../utils/currency';
@@ -184,7 +184,7 @@ export default function BillsScreen() {
                                     </>
                                 )}
                             </View>
-                            {item.isRecurring && (
+                            {isRepeating(item) && item.occurrence !== 'Installments' && (
                                 <View style={{ flexDirection: 'row', alignItems: 'center', marginTop: 4 }}>
                                     <IconButton icon="repeat" size={14} style={{ margin: 0 }} iconColor={theme.colors.primary} />
                                     <Text variant="labelSmall" style={{ color: theme.colors.primary, fontWeight: 'bold' }}>Recurring</Text>

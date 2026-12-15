@@ -1,6 +1,6 @@
 import { Stack } from "expo-router";
 import { View, StatusBar } from 'react-native';
-import { PaperProvider, Text } from "react-native-paper";
+import { PaperProvider, Portal, Snackbar, Text } from "react-native-paper";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
 
@@ -16,6 +16,7 @@ import { CLERK_PUBLISHABLE_KEY, tokenCache } from "../services/clerk";
 import AuthScreen from "../components/AuthScreen";
 import WelcomeScreen from "../components/WelcomeScreen";
 import { useBillReminders } from "../hooks/useBillReminders";
+import { useReminderResponse } from "../hooks/useReminderResponse";
 
 // Keeps the tabs underneath any screen opened by a direct link or a page reload, so back has
 // somewhere to go (for example from a cold loaded edit bill URL).
@@ -28,6 +29,7 @@ function RootLayoutContent() {
     const { isLoaded: userLoaded, user } = useUser();
     const theme = preferences.isDarkMode ? BilliDarkTheme : BilliLightTheme;
     useBillReminders();
+    const reminderResponse = useReminderResponse();
 
     // userInterfaceStyle is automatic, so the status bar must follow the in-app theme, not the device
     const statusBar = <StatusBar barStyle={preferences.isDarkMode ? 'light-content' : 'dark-content'} />;
@@ -77,6 +79,11 @@ function RootLayoutContent() {
             <SignedOut>
                 <AuthScreen />
             </SignedOut>
+            <Portal>
+                <Snackbar visible={!!reminderResponse.message} onDismiss={reminderResponse.dismiss} duration={8000}>
+                    {reminderResponse.message ?? ''}
+                </Snackbar>
+            </Portal>
         </PaperProvider>
     );
 }

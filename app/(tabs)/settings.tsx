@@ -198,7 +198,7 @@ export default function SettingsScreen() {
                     <List.Subheader style={styles.subheader}>Preferences</List.Subheader>
                     <List.Item
                         title="Push Notifications"
-                        description="Receive alerts for upcoming bills"
+                        description="Bill reminders on this device for upcoming bills"
                         left={props => <View style={styles.iconContainer}><Bell size={20} color={theme.colors.primary} /></View>}
                         right={() => <Switch value={preferences.notificationsEnabled} onValueChange={onToggleNotifications} />}
                     />

@@ -8,28 +8,29 @@
 
 ## At a Glance
 
-| Order | Feature                              | Phase         | Status      |
-| ----- | ------------------------------------ | ------------- | ----------- |
-| —     | Authentication (Clerk)               | Foundation    | existing    |
-| —     | Database & API (Supabase)            | Foundation    | existing    |
-| —     | Core UI framework & theming          | Foundation    | existing    |
-| —     | Design system (React Native Paper)   | Foundation    | existing    |
-| 1     | Enhanced bill creation & validation  | Slice 1       | done        |
-| 2     | Edit and delete bills                | Slice 1       | done        |
-| 3     | Bill status management               | Slice 1       | in-progress |
-| 4     | Pay period recurrence clarity        | Slice 1       | done        |
-| 5     | Bill reminders & notifications       | Slice 2       | in-progress |
-| 6     | Data export & backup                 | Slice 3       | planned     |
-| 7     | Performance & offline support        | Cross-cutting | planned     |
-| 8     | Accessibility (WCAG) improvements    | Cross-cutting | planned     |
-| 9     | Database SQL under version control   |               | done        |
-| 10    | Honest add bill saves                | Slice 1       | done        |
-| 11    | Delete single payment records        | Slice 1       | in-progress |
-| 12    | One Time bill due date               | Slice 1       | done        |
-| 13    | Month for quarterly and yearly bills | Slice 1       | done |
-| 14    | Keep the chosen day after a short month | Slice 1    | done        |
-| 15    | Twice a Month reads both chosen days | Slice 1       | done        |
-| 16    | Every Other Week skips weeks at a clock change | Slice 1 | done        |
+| Order | Feature                                        | Phase         | Status      |
+| ----- | ---------------------------------------------- | ------------- | ----------- |
+| —     | Authentication (Clerk)                         | Foundation    | existing    |
+| —     | Database & API (Supabase)                      | Foundation    | existing    |
+| —     | Core UI framework & theming                    | Foundation    | existing    |
+| —     | Design system (React Native Paper)             | Foundation    | existing    |
+| 1     | Enhanced bill creation & validation            | Slice 1       | done        |
+| 2     | Edit and delete bills                          | Slice 1       | done        |
+| 3     | Bill status management                         | Slice 1       | in-progress |
+| 4     | Pay period recurrence clarity                  | Slice 1       | done        |
+| 5     | Bill reminders                                 | Slice 2       | in-progress |
+| 6     | Data export & backup                           | Slice 3       | planned     |
+| 7     | Performance & offline support                  | Cross-cutting | planned     |
+| 8     | Accessibility (WCAG) improvements              | Cross-cutting | planned     |
+| 9     | Database SQL under version control             |               | done        |
+| 10    | Honest add bill saves                          | Slice 1       | done        |
+| 11    | Delete single payment records                  | Slice 1       | in-progress |
+| 12    | One Time bill due date                         | Slice 1       | done        |
+| 13    | Month for quarterly and yearly bills           | Slice 1       | done        |
+| 14    | Keep the chosen day after a short month        | Slice 1       | done        |
+| 15    | Twice a Month reads both chosen days           | Slice 1       | done        |
+| 16    | Every Other Week skips weeks at a clock change | Slice 1       | done        |
+| 17    | Repeating bills read as One Time               | Slice 1       | in-progress |
 
 ## Foundation
 
@@ -172,17 +173,34 @@ Twice a Month builds its second day as the first day plus 15 and ignores `due_da
   - [x] Tests across both clock changes under `America/New_York` — AC-1, AC-2, AC-3, AC-4
   - [x] `utils/AGENTS.md` note — AC-7
 
+### 17. Repeating bills read as One Time · in-progress (from the spec 0012 review)
+
+Bills saved by the current form have `is_recurring` off, and `getBillOccurrencesInInterval` trusts that flag, so a repeating bill shows only its current due date on the Bills and Home screens and in reminders. Three repeating bills in the project database are affected today, and every new repeating bill will be. The fix reads whether a bill repeats from its occurrence.
+**Done when:** A repeating bill shows its next due dates and gets its reminders however it was saved, and a One Time bill stays a single date.
+
+- [x] Design: `/architect` Read whether a bill repeats from its occurrence [0013](../specs/0013-repeat-comes-from-occurrence.md)
+- [ ] Build it: `/develop` Repeat comes from the occurrence (code in `utils/date.ts`, badge in `app/(tabs)/bills.tsx`, tests in `utils/date.test.ts`)
+  - [x] `isRepeating` helper and the date code · AC-1, AC-2, AC-3, AC-4, AC-7
+  - [x] Tests with the flag missing, false and true · AC-1, AC-2, AC-3, AC-4
+  - [x] Recurring badge · AC-5
+  - [ ] Check the screens and reminders with a flag off bill · AC-6
+  - [x] `utils/AGENTS.md` note · AC-8
+- [ ] Verify it: `/check verify` a bill with the flag off shows next month and a reminder
+
 ## Slice 2: Notifications & Reminders
 
 **Intent:** Proactively notify users of upcoming bills and due dates. Let them set reminders, receive push notifications, and mark bills complete from notifications. This creates accountability and reduces missed payments.
 
-**Done when:** User can enable bill reminders and choose how far in advance to be notified (e.g., 3 days before); receive push notifications at the configured time; tap notification to mark bill as paid; reminder settings persist in user preferences.
+**Done when:** User can enable bill reminders and choose how far in advance to be notified (e.g., 3 days before); receive local reminders on the device at 9:00 (kept local, spec 0012); tap a reminder to open the bill, or press "Mark paid" on it to mark the bill paid; reminder settings persist in user preferences.
 
-- [ ] `/architect` Bill reminders & push notifications (notification service, scheduling, user preferences). Skipped so far: local reminders were built without a spec, so this is decision debt
-- [x] `/develop` Bill reminders feature (local reminders for unpaid bills in the next 30 days, before the due date and on the due date) · code in `services/notifications.ts`, `hooks/useBillReminders.ts`
-- [ ] `/check verify` reminders trigger at correct times and land on device
-- [ ] `/develop` Mark bills paid from notification
-- [ ] `/check verify` notification workflow closes the loop
+- [x] Design: `/architect` Bill reminders, kept local on the device [0012](../specs/0012-bill-reminders/index.md) (decided 2026-12-14: stay local, refresh on a new day, tap opens the bill, "Mark paid" action opens the app, fixed 9:00)
+- [x] `/develop` Local bill reminders, first build (local reminders for unpaid bills in the next 30 days, before the due date and on the due date) · code in `services/notifications.ts`, `hooks/useBillReminders.ts` · AC-1, AC-2, AC-3, AC-4, AC-5 (before the day change refresh)
+- [ ] Build it: `/develop` Bill reminders, the rest of spec 0012
+  - [x] Bill id and due date in each reminder, tap opens the bill, `useReminderResponse` · AC-6, AC-9
+  - [x] "Mark paid" action with the already paid check and honest messages · AC-7, AC-8, AC-9
+  - [ ] Day change refresh and load gate, off and denied paths, delete reminder regression · AC-4, AC-5, AC-10
+  - [x] Docs and device pass notes (`services/AGENTS.md`, `PRD.md`, `verify.md`) · AC-11
+- [ ] Verify it: `/check verify` reminders fire at the right times on a real iPhone and Android phone, and "Mark paid" closes the loop
 
 ## Slice 3: Data Management
 

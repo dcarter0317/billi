@@ -249,7 +249,7 @@ Managing bills across multiple services is fragmented and error-prone. Users for
 ### Phase 2 — Engagement
 | Feature                 | Priority | Description                                           |
 | ----------------------- | -------- | ----------------------------------------------------- |
-| Push Notifications      | High     | Smart reminders for upcoming/overdue bills            |
+| Bill reminders          | High     | Local reminders on the device (no server push) before a bill is due and on the due day, with a Mark paid button. Overdue bills get no reminder |
 | Budget Targets          | High     | Set spending limits per category with alerts          |
 | Make Payment            | Medium   | In-app payment links with vendor lookup               |
 | Data Export             | Medium   | CSV / PDF export of history and budget reports        |

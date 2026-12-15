@@ -1,6 +1,6 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type { Bill } from '../context/BillContext';
-import { clampToMonth, formatDate, getBillOccurrencesInInterval, getChosenDay, getChosenDays } from './date';
+import { clampToMonth, formatDate, getBillOccurrencesInInterval, getChosenDay, getChosenDays, isRepeating } from './date';
 
 // Spec 0008: repeats keep the chosen day after a short month.
 const bill = (over: Partial<Bill>): Bill => ({
@@ -292,5 +292,73 @@ describe('Every Other Week counts calendar days (spec 0010)', () => {
         expect(range(b, [3, 1, 2027], [3, 31, 2027])).toEqual([
             '03-01-2027', '03-04-2027', '03-15-2027', '03-18-2027', '03-29-2027',
         ]);
+    });
+});
+
+// Spec 0013: whether a bill repeats comes from its occurrence, never from the saved flag.
+describe('repeat comes from the occurrence (spec 0013)', () => {
+    // A bill the way mapDbBillToLocal builds it: the flag is always a boolean, never missing.
+    const flagStates: Array<[string, Partial<Bill>]> = [
+        ['missing', { isRecurring: undefined }],
+        ['false', { isRecurring: false }],
+        ['true', { isRecurring: true }],
+    ];
+
+    it('probe case: Every Month due 12-20-2026 returns three dates with any flag (AC-1)', () => {
+        for (const [, flag] of flagStates) {
+            const b = bill({ dueDate: '12-20-2026', dueDays: [20], occurrence: 'Every Month', ...flag });
+            expect(range(b, [12, 14, 2026], [2, 28, 2027])).toEqual(['12-20-2026', '01-20-2027', '02-20-2027']);
+        }
+    });
+
+    it('One Time returns only its own date with any flag (AC-2)', () => {
+        for (const [, flag] of flagStates) {
+            const b = bill({ dueDate: '12-20-2026', dueDays: [], occurrence: 'One Time', ...flag });
+            expect(range(b, [12, 14, 2026], [2, 28, 2027])).toEqual(['12-20-2026']);
+        }
+    });
+
+    const cases: Array<[Bill['occurrence'], Partial<Bill>, number]> = [
+        ['Every Week', { dueDays: [0] }, 12],
+        ['Every Other Week', { dueDays: [0] }, 6],
+        ['Twice a Week', { dueDays: [0, 3] }, 24],
+        ['Twice a Month', { dueDays: [5, 20], dueDate: '12-20-2026' }, 4],
+        ['Every Quarter', { dueDays: [20] }, 2],
+        ['Every Year', { dueDays: [20] }, 1],
+        ['Installments', { dueDays: [20], installmentStartDate: '12-20-2026', installmentEndDate: '06-20-2027', installmentRecurrence: 'monthly' }, 3],
+    ];
+
+    for (const [occurrence, extra, minCount] of cases) {
+        it(`${occurrence} gives the same dates with the flag missing, false and true (AC-3)`, () => {
+            const results = flagStates.map(([, flag]) =>
+                range(bill({ dueDate: '12-20-2026', occurrence, ...extra, ...flag }), [12, 14, 2026], [6, 30, 2027]));
+            expect(results[1]).toEqual(results[0]);
+            expect(results[2]).toEqual(results[0]);
+            expect(results[0].length).toBeGreaterThanOrEqual(minCount > 1 ? 2 : 1);
+        });
+    }
+
+    it('Installments with the flag off returns its schedule (AC-3)', () => {
+        const b = bill({
+            dueDate: '12-20-2026', dueDays: [20], occurrence: 'Installments', isRecurring: false,
+            installmentStartDate: '12-20-2026', installmentEndDate: '03-20-2027', installmentRecurrence: 'monthly',
+        });
+        expect(range(b, [12, 14, 2026], [6, 30, 2027])).toEqual(['12-20-2026', '01-20-2027', '02-20-2027', '03-20-2027']);
+    });
+
+    it('a bill with no occurrence is One Time unless the flag is true (AC-4)', () => {
+        const none = (flag?: boolean) => bill({ dueDate: '12-20-2026', occurrence: undefined, isRecurring: flag });
+        expect(range(none(undefined), [12, 14, 2026], [2, 28, 2027])).toEqual(['12-20-2026']);
+        expect(range(none(false), [12, 14, 2026], [2, 28, 2027])).toEqual(['12-20-2026']);
+        expect(isRepeating(none(undefined))).toBe(false);
+        expect(isRepeating(none(false))).toBe(false);
+        expect(isRepeating(none(true))).toBe(true);
+    });
+
+    it('isRepeating ignores the flag when an occurrence is set (AC-1, AC-2, AC-5)', () => {
+        for (const [, flag] of flagStates) {
+            expect(isRepeating(bill({ occurrence: 'Every Month', ...flag }))).toBe(true);
+            expect(isRepeating(bill({ occurrence: 'One Time', ...flag }))).toBe(false);
+        }
     });
 });

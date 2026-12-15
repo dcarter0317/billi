@@ -162,11 +162,18 @@ export const getChosenDays = (bill: Pick<Bill, 'dueDays'>, anchor: Date): number
 };
 
 /**
+ * Whether a bill repeats (spec 0013). The occurrence decides: any set occurrence other than One Time repeats.
+ * The saved `isRecurring` flag is read only for a bill with no occurrence, which is One Time unless the flag is true.
+ */
+export const isRepeating = (bill: Pick<Bill, 'occurrence' | 'isRecurring'>): boolean =>
+    bill.occurrence ? bill.occurrence !== 'One Time' : bill.isRecurring === true;
+
+/**
  * Returns all occurrences of a bill that fall within the given [start, end] interval.
  */
 export const getBillOccurrencesInInterval = (bill: Bill, start: Date, end: Date): Date[] => {
     const occurrence = bill.occurrence;
-    const isRecurring = bill.isRecurring ?? (occurrence ? occurrence !== 'One Time' : false);
+    const isRecurring = isRepeating(bill);
     const anchorDate = parseDate(bill.dueDate);
     const results: Date[] = [];
 
