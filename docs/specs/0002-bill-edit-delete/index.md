@@ -169,8 +169,8 @@ Ordered by Tracer Bullet: first a thin delete thread through database, context a
 ## Follow-up
 
 - [x] Decide where database SQL is kept (the repo ignores `*.sql`), so `delete_bill` and later functions are version controlled. Decided in spec [0004](../0004-database-sql-version-control.md): Supabase CLI migrations.
-- [ ] The PRD marks "delete individual payment records" (ADD-15) as done, but no screen calls `deletePaymentRecord`. Decide whether to surface it, or correct the PRD.
-- [ ] Orphaned history records (kept after a bill delete) cannot be removed one at a time; decide if that is acceptable.
+- [x] The PRD marks "delete individual payment records" (ADD-15) as done, but no screen calls `deletePaymentRecord`. Decided in spec [0011](../0011-delete-single-payment-record/index.md): surface it in History.
+- [x] Orphaned history records (kept after a bill delete) cannot be removed one at a time. Fixed by spec [0011](../0011-delete-single-payment-record/index.md): they get a trash icon in History.
 - [ ] Consider the same unsaved changes prompt for the add bill screen.
 - [ ] `addBill` also swallows its errors (the form shows "Bill added" even when the add failed). Fix it the same way in a later change.
 - [x] Edit form now records a PAID or CLEARED record when those switches turn on, and the Bills list shows status errors. Tracked as AC-13 in spec 0003.

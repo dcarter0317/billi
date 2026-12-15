@@ -86,7 +86,8 @@ interface BillContextType {
     resetAllStatuses: () => Promise<void>;
     setBills: (bills: Bill[]) => Promise<void>;
     refreshBills: () => Promise<void>;
-    deletePaymentRecord: (billId: string, recordId: string) => Promise<void>;
+    /** Removes one payment record by id. True if a row was removed, false if none matched. Throws on failure. */
+    deletePaymentRecord: (recordId: string) => Promise<boolean>;
     /** Writes a History row for a PAID or CLEARED action. Throws on failure. */
     recordTransaction: (bill: Bill, type: 'PAID' | 'CLEARED', options?: RecordTransactionOptions) => Promise<RecordedTransaction | null>;
     /** Puts a record made by recordTransaction back as it was (best effort, never throws). */
@@ -619,7 +620,7 @@ export function BillProvider({ children }: { children: ReactNode }) {
 
         if (recordId) {
             try {
-                await deletePaymentRecord(id, recordId);
+                await deletePaymentRecord(recordId);
             } catch (err) {
                 // Put the bill back to Paid so it still matches the record that stayed
                 try {
@@ -632,20 +633,23 @@ export function BillProvider({ children }: { children: ReactNode }) {
         }
     };
 
-    // Deletes a payment record from the transactions table for the given bill.
-    // Throws on failure; on success tells transaction screens to refetch.
-    const deletePaymentRecord = async (billId: string, recordId: string) => {
+    // Deletes one payment record by its id. Works for records with no bill (kept after a bill delete).
+    // Returns false when no row matched (already removed, or not the user's row). Throws on failure;
+    // on success tells transaction screens to refetch.
+    const deletePaymentRecord = async (recordId: string): Promise<boolean> => {
         await waitForInitialization();
-        const { error } = await supabase
+        const { data, error } = await supabase
             .from('transactions')
             .delete()
             .eq('id', recordId)
-            .eq('bill_id', billId);
+            .select('id');
         if (error) {
             console.error('Error deleting payment record:', error);
             throw error;
         }
+        // Refetch either way: when nothing matched, the screen's list is out of date
         setTransactionsVersion(v => v + 1);
+        return (data?.length ?? 0) > 0;
     };
 
     // Turns Cleared on or off. Cleared implies Paid: checking it on an unpaid bill runs the Paid steps first.

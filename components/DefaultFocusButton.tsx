@@ -6,8 +6,8 @@ interface Props {
     label: string;
     onPress: () => void;
     disabled?: boolean;
-    /** primary matches a Paper contained button, tonal matches a contained tonal button */
-    tone?: 'primary' | 'tonal';
+    /** primary matches a Paper contained button, tonal matches a contained tonal button, danger is the red confirm action */
+    tone?: 'primary' | 'tonal' | 'danger';
 }
 
 /**
@@ -21,8 +21,12 @@ export const DefaultFocusButton = forwardRef<View, Props>(function DefaultFocusB
 ) {
     const theme = useTheme();
     const [focused, setFocused] = useState(false);
-    const background = tone === 'primary' ? theme.colors.primary : theme.colors.secondaryContainer;
-    const textColor = tone === 'primary' ? theme.colors.onPrimary : theme.colors.onSecondaryContainer;
+    const background = tone === 'primary' ? theme.colors.primary
+        : tone === 'danger' ? theme.colors.error
+        : theme.colors.secondaryContainer;
+    const textColor = tone === 'primary' ? theme.colors.onPrimary
+        : tone === 'danger' ? theme.colors.onError
+        : theme.colors.onSecondaryContainer;
 
     return (
         <Pressable
@@ -39,6 +43,7 @@ export const DefaultFocusButton = forwardRef<View, Props>(function DefaultFocusB
                 minHeight: 40,
                 borderRadius: 20,
                 paddingHorizontal: 24,
+                paddingVertical: 8,
                 alignItems: 'center',
                 justifyContent: 'center',
                 backgroundColor: background,
@@ -47,7 +52,7 @@ export const DefaultFocusButton = forwardRef<View, Props>(function DefaultFocusB
                 borderColor: focused ? theme.colors.primary : 'transparent',
             })}
         >
-            <Text variant="labelLarge" style={{ color: textColor }}>
+            <Text variant="labelLarge" style={{ color: textColor, textAlign: 'center' }}>
                 {label}
             </Text>
         </Pressable>

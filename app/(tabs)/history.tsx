@@ -1,6 +1,6 @@
 import React, { useState, useMemo, useCallback } from 'react';
 import { View, ScrollView, StyleSheet } from 'react-native';
-import { Text, Card, useTheme, Avatar, IconButton, ActivityIndicator } from 'react-native-paper';
+import { Text, Card, useTheme, Avatar, IconButton, ActivityIndicator, Menu } from 'react-native-paper';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useFocusEffect } from "expo-router/react-navigation";
 import { useBills, Bill } from '../../context/BillContext';
@@ -15,11 +15,15 @@ import { Transaction } from '../../types';
 import { sharedStyles } from '../../constants/sharedStyles';
 import { useDeleteBill, targetFromBill } from '../../hooks/useDeleteBill';
 import { DeleteBillDialog } from '../../components/DeleteBillDialog';
+import { useDeletePaymentRecord, targetFromRecord } from '../../hooks/useDeletePaymentRecord';
+import { DeletePaymentRecordDialog } from '../../components/DeletePaymentRecordDialog';
 
 export default function HistoryScreen() {
     const theme = useTheme();
     const { bills, transactionsVersion } = useBills();
     const deleteFlow = useDeleteBill();
+    const recordFlow = useDeletePaymentRecord();
+    const [menuRecordId, setMenuRecordId] = useState<string | null>(null);
     const { user, isSignedIn } = useUser();
     const filters = useBillFilters('all');
     const { filterPeriod, selectedMonth, searchQuery, selectedCategory, intervals, preferences } = filters;
@@ -99,6 +103,76 @@ export default function HistoryScreen() {
         return { settledBills: sorted, paidTotal: total };
     }, [filterPeriod, selectedMonth, intervals, bills, transactions, searchQuery, selectedCategory, isSignedIn, user]);
 
+    const requestBillDelete = (item: any) => {
+        const linkedBillId: string = ('transaction_date' in item) ? item.bill_id : item.id;
+        const bill = bills.find(b => b.id === linkedBillId);
+        deleteFlow.requestDelete(bill
+            ? targetFromBill(bill)
+            : { billId: linkedBillId, title: item.title, amount: item.amount });
+    };
+
+    const requestRecordDelete = (record: Transaction) => {
+        recordFlow.requestDelete(targetFromRecord(record, bills.find(b => b.id === record.bill_id)));
+    };
+
+    // Rows built from a payment record with a bill get a two choice menu, so the icon no longer hides
+    // that it deletes a whole bill. A record with no bill (kept after a bill delete) can only be a record
+    // delete. A row built from a paid bill is the bill itself.
+    const renderActions = (item: any) => {
+        const isRecord = 'transaction_date' in item;
+        if (isRecord && item.bill_id) {
+            return (
+                <Menu
+                    visible={menuRecordId === item.id}
+                    onDismiss={() => setMenuRecordId(null)}
+                    // Paper's default menu width clips "Delete payment record" on web
+                    contentStyle={{ minWidth: 240 }}
+                    anchor={
+                        <IconButton
+                            icon="dots-vertical"
+                            size={20}
+                            accessibilityLabel={`Actions for ${item.title}`}
+                            onPress={() => setMenuRecordId(item.id)}
+                        />
+                    }
+                >
+                    <Menu.Item
+                        leadingIcon="delete-outline"
+                        title="Delete payment record"
+                        accessibilityLabel="Delete payment record"
+                        onPress={() => { setMenuRecordId(null); requestRecordDelete(item); }}
+                    />
+                    <Menu.Item
+                        leadingIcon="delete-forever-outline"
+                        title="Delete bill"
+                        accessibilityLabel="Delete bill"
+                        onPress={() => { setMenuRecordId(null); requestBillDelete(item); }}
+                    />
+                </Menu>
+            );
+        }
+        if (isRecord) {
+            return (
+                <IconButton
+                    icon="delete-outline"
+                    size={20}
+                    iconColor={theme.colors.error}
+                    accessibilityLabel="Delete payment record"
+                    onPress={() => requestRecordDelete(item)}
+                />
+            );
+        }
+        return (
+            <IconButton
+                icon="delete-outline"
+                size={20}
+                iconColor={theme.colors.error}
+                accessibilityLabel={`Delete ${item.title}`}
+                onPress={() => requestBillDelete(item)}
+            />
+        );
+    };
+
     const isFiltered = searchQuery.length > 0 || selectedCategory !== 'All';
 
     return (
@@ -168,22 +242,7 @@ export default function HistoryScreen() {
                                         <Text variant="titleMedium" style={{ opacity: 0.7, textDecorationLine: 'line-through' }}>
                                             {currencySymbol}{formatAmount(item.amount)}
                                         </Text>
-                                        {/* Payment records link to their bill with bill_id; rows built from a paid bill are the bill itself */}
-                                        {(('transaction_date' in item) ? item.bill_id : item.id) && (
-                                            <IconButton
-                                                icon="delete-outline"
-                                                size={20}
-                                                iconColor={theme.colors.error}
-                                                accessibilityLabel={`Delete ${item.title}`}
-                                                onPress={() => {
-                                                    const linkedBillId: string = ('transaction_date' in item) ? item.bill_id : item.id;
-                                                    const bill = bills.find(b => b.id === linkedBillId);
-                                                    deleteFlow.requestDelete(bill
-                                                        ? targetFromBill(bill)
-                                                        : { billId: linkedBillId, title: item.title, amount: item.amount });
-                                                }}
-                                            />
-                                        )}
+                                        {renderActions(item)}
                                     </View>
                                 )}
                             />
@@ -199,6 +258,7 @@ export default function HistoryScreen() {
                 </ScrollView>
             </View>
             <DeleteBillDialog flow={deleteFlow} />
+            <DeletePaymentRecordDialog flow={recordFlow} />
         </SafeAreaView>
     );
 }

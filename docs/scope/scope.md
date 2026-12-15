@@ -24,7 +24,7 @@
 | 8     | Accessibility (WCAG) improvements    | Cross-cutting | planned     |
 | 9     | Database SQL under version control   |               | in-progress |
 | 10    | Honest add bill saves                | Slice 1       | done        |
-| 11    | Delete single payment records        | Slice 1       | planned     |
+| 11    | Delete single payment records        | Slice 1       | in-progress |
 | 12    | One Time bill due date               | Slice 1       | done        |
 | 13    | Month for quarterly and yearly bills | Slice 1       | done |
 | 14    | Keep the chosen day after a short month | Slice 1    | done        |
@@ -101,12 +101,17 @@ The add bill screen showed "Bill added" even when the add failed (the false succ
 - [x] `/develop` Honest add bill saves · code in `hooks/useBillForm.ts` (`describeSaveFailure` picks the error message, the unsaved changes guard now covers add with a baseline taken on the first render)
 - [x] `/check verify` failed adds are visible (web run 2026-12-06 passed; Android back passed 2026-12-12 on emulator API 36: back on a filled add form shows "Discard changes?", Keep editing keeps the text, Discard returns Home with no bill created; iOS swipe passed 2026-12-12 on iPhone 17 simulator (iOS 26.5): dragging the filled add sheet down shows "Discard changes?" and the sheet stays open, Keep editing keeps the text, Discard returns to Bills with the Paid Total unchanged at $3813.82; tab close warning passed 2026-12-12 on web in Chrome: no warning on a pristine add form, and with a payee typed the page blocks leaving with the browser's "Leave site?" dialog; successful retry add passed 2026-12-12 on web: with the first save forced to fail, a red banner said to try again and the form kept its details, then the retry saved exactly one bill, and the test bill was deleted afterwards)
 
-### 11. Delete single payment records · needs a decision
+### 11. Delete single payment records · in-progress
 
 The PRD marks deleting one payment record as done, but no screen calls it. Orphaned history records also cannot be removed one at a time.
 **Done when:** you have decided whether to surface it, and a user can delete one payment record if you did.
 
-- [ ] `/architect` Surface payment record delete, or correct the PRD (spec follow up from 0002)
+- [x] Design: `/architect` Surface payment record delete, or correct the PRD [0011](../specs/0011-delete-single-payment-record/index.md) (decided 2026-12-14: surface it in History with a two choice menu)
+- [ ] Build it: `/develop` Delete a single payment record from History
+  - [x] Function by record id and the confirmation dialog with its hook — AC-3, AC-5, AC-6, AC-7, AC-10 (code in `context/BillContext.tsx`, `hooks/useDeletePaymentRecord.ts`, `components/DeletePaymentRecordDialog.tsx`)
+  - [x] History wiring: row menu, trash icon for records with no bill, refresh, messages — AC-1, AC-2, AC-4, AC-8 (code in `app/(tabs)/history.tsx`)
+  - [ ] Accessibility pass, regression check, docs (`context/AGENTS.md`, spec 0002 follow ups, PRD ADD-15) — AC-9, AC-10, AC-11 (docs done; labels are in the code, but the on device screen reader and regression pass is still to run)
+- [ ] Verify it: `/check verify` one record can be deleted from History, including a record kept after a bill delete
 
 ### 12. One Time bill due date · done (from spec 0005)
 
